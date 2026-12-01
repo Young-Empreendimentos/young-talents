@@ -89,7 +89,7 @@ function AvaliacaoModal({ initial, onClose, onSaved, showToast }) {
           ) : (
             <div className="grid grid-cols-2 gap-3">
               <div><label className="text-xs font-medium text-muted-foreground">Tempo (min, vazio = sem limite)</label><input type="number" value={f.duracao_min ?? ''} onChange={e => set('duracao_min', e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm" /></div>
-              <div><label className="text-xs font-medium text-muted-foreground">Nº de questões na prova</label><input type="number" value={f.num_questoes} onChange={e => set('num_questoes', e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm" /></div>
+              <div><label className="text-xs font-medium text-muted-foreground">Nº de questões na avaliação</label><input type="number" value={f.num_questoes} onChange={e => set('num_questoes', e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm" /></div>
             </div>
           )}
 
@@ -292,11 +292,11 @@ export default function AvaliacoesPage({ showToast }) {
                 {pratica && <span className="text-[10px] uppercase font-bold text-brand-orange bg-brand-orange/10 px-2 py-0.5 rounded">Prática</span>}
                 {pers && <span className="text-[10px] uppercase font-bold text-brand-orange bg-brand-orange/10 px-2 py-0.5 rounded">Personalidade</span>}
                 {!av.ativo && <span className="text-[10px] uppercase font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded">Inativa</span>}</h2>
-              <p className="text-xs text-muted-foreground mt-1">{pratica ? `Prova prática · devolução manual · ${av.categoria}` : pers ? `Teste de personalidade · ${paresPerfil.length ? `${paresPerfil.length} pares em escolha forçada` : 'escala de 1 a 5'} · ${av.categoria}` : `${av.categoria} · ${av.num_questoes} questões na prova · ${av.duracao_min ? `${av.duracao_min} min` : 'sem limite'}`}</p>
+              <p className="text-xs text-muted-foreground mt-1">{pratica ? `Avaliação prática · devolução manual · ${av.categoria}` : pers ? `Teste de personalidade · ${paresPerfil.length ? `${paresPerfil.length} pares em escolha forçada` : 'escala de 1 a 5'} · ${av.categoria}` : `${av.categoria} · ${av.num_questoes} questões na avaliação · ${av.duracao_min ? `${av.duracao_min} min` : 'sem limite'}`}</p>
             </div>
             <div className="flex items-center gap-2">
               <button onClick={() => setVerResultados(true)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-sm text-muted-foreground hover:text-foreground"><BarChart3 size={14} /> Resultados ({resultados.length})</button>
-              <button onClick={() => setModalAval({ initial: av })} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-sm text-muted-foreground hover:text-foreground"><Edit3 size={14} /> Editar prova</button>
+              <button onClick={() => setModalAval({ initial: av })} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-sm text-muted-foreground hover:text-foreground"><Edit3 size={14} /> Editar avaliação</button>
             </div>
           </div>
         </div>
@@ -314,8 +314,8 @@ export default function AvaliacoesPage({ showToast }) {
                         <span className="text-sm text-foreground flex-1 truncate">{av.arquivo_teste_nome || 'arquivo'}</span>
                         <button onClick={() => baixarArquivo(av.arquivo_teste_path, showToast)} className="inline-flex items-center gap-1 text-xs text-brand-orange hover:underline"><Download size={13} /> Baixar</button>
                       </div>
-                    ) : <p className="text-sm text-muted-foreground italic">Nenhum arquivo. Clique em "Editar prova" para anexar o arquivo do teste.</p>}
-                    <p className="text-[11px] text-muted-foreground mt-1">Para trocar o arquivo, use "Editar prova".</p>
+                    ) : <p className="text-sm text-muted-foreground italic">Nenhum arquivo. Clique em "Editar avaliação" para anexar o arquivo do teste.</p>}
+                    <p className="text-[11px] text-muted-foreground mt-1">Para trocar o arquivo, use "Editar avaliação".</p>
                   </div>
                   {av.descricao && (
                     <div>
