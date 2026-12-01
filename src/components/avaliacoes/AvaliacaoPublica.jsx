@@ -55,7 +55,7 @@ export default function AvaliacaoPublica() {
         const d = await chamar({ action: 'carregar', token });
         if (d.status === 'concluido') { setFase('concluido'); return; }
         if (d.status === 'expirado' || d.status === 'cancelado') { setErro(d.error || 'Convite indisponível.'); setFase('indisponivel'); return; }
-        if (d.error || !d.questoes) { setErro(d.error || 'Não foi possível carregar a prova.'); setFase('erro'); return; }
+        if (d.error || !d.questoes) { setErro(d.error || 'Não foi possível carregar. Recarregue a página.'); setFase('erro'); return; }
         let qs = d.questoes; let fmt = 'padrao';
         if (d.prova?.tipo === 'personalidade') {
           // Perfil em escolha forçada: os pares vêm da talents-perfil. Avaliação antiga (1–5) responde "likert".
@@ -160,15 +160,15 @@ export default function AvaliacaoPublica() {
   const respondidas = Object.keys(respostas).length;
 
   // ====== TELAS ======
-  if (fase === 'carregando') return <Casca><div className="flex items-center justify-center gap-2 text-gray-500 py-8"><Loader2 className="animate-spin" /> Carregando sua prova…</div></Casca>;
+  if (fase === 'carregando') return <Casca><div className="flex items-center justify-center gap-2 text-gray-500 py-8"><Loader2 className="animate-spin" /> Carregando…</div></Casca>;
 
-  if (fase === 'concluido') return <Casca><div className="text-center py-6"><CheckCircle className="w-14 h-14 text-emerald-500 mx-auto mb-3" /><h1 className="text-xl font-bold text-gray-800">Prova já respondida</h1><p className="text-gray-500 mt-2">Esta avaliação já foi concluída. Obrigado!</p></div></Casca>;
+  if (fase === 'concluido') return <Casca><div className="text-center py-6"><CheckCircle className="w-14 h-14 text-emerald-500 mx-auto mb-3" /><h1 className="text-xl font-bold text-gray-800">Já respondido</h1><p className="text-gray-500 mt-2">Suas respostas já foram registradas. Obrigado!</p></div></Casca>;
 
   if (fase === 'indisponivel') return <Casca><div className="text-center py-6"><AlertCircle className="w-14 h-14 text-amber-500 mx-auto mb-3" /><h1 className="text-xl font-bold text-gray-800">Convite indisponível</h1><p className="text-gray-500 mt-2">{erro}</p></div></Casca>;
 
   if (fase === 'erro') return <Casca><div className="text-center py-6"><AlertCircle className="w-14 h-14 text-red-500 mx-auto mb-3" /><h1 className="text-xl font-bold text-gray-800">Ops…</h1><p className="text-gray-500 mt-2">{erro}</p></div></Casca>;
 
-  if (fase === 'fim') return <Casca><div className="text-center py-6"><CheckCircle className="w-14 h-14 text-emerald-500 mx-auto mb-3" /><h1 className="text-2xl font-bold text-gray-800">Prova enviada! 🎉</h1><p className="text-gray-600 mt-2">Suas respostas foram registradas com sucesso. A equipe de seleção vai analisar. Obrigado por participar!</p></div></Casca>;
+  if (fase === 'fim') return <Casca><div className="text-center py-6"><CheckCircle className="w-14 h-14 text-emerald-500 mx-auto mb-3" /><h1 className="text-2xl font-bold text-gray-800">{ehPersonalidade ? 'Respostas enviadas! 🎉' : 'Avaliação enviada! 🎉'}</h1><p className="text-gray-600 mt-2">Suas respostas foram registradas com sucesso. A equipe de seleção vai analisar. Obrigado por participar!</p></div></Casca>;
 
   if (fase === 'enviando') return <Casca><div className="flex items-center justify-center gap-2 text-gray-500 py-8"><Loader2 className="animate-spin" /> Enviando suas respostas…</div></Casca>;
 
@@ -223,14 +223,14 @@ export default function AvaliacaoPublica() {
             <div>
               <p className="font-semibold mb-1">Antes de começar, importante:</p>
               <ul className="list-disc list-inside space-y-0.5 text-amber-700">
-                <li>A prova abre em <b>tela cheia</b> e tem tempo cronometrado.</li>
+                <li>A avaliação abre em <b>tela cheia</b> e tem tempo cronometrado.</li>
                 <li>Saídas da aba/janela, cópia e colagem são <b>registradas</b>.</li>
                 <li>Pode usar calculadora. Resolva por conta própria.</li>
                 <li>Só é possível enviar <b>uma vez</b>.</li>
               </ul>
             </div>
           </div>
-          <button onClick={comecar} className="w-full py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold transition-colors">Começar a prova</button>
+          <button onClick={comecar} className="w-full py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold transition-colors">Começar a avaliação</button>
         </>
       )}
     </Casca>
