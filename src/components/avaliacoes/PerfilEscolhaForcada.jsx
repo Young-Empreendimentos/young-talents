@@ -1,7 +1,8 @@
 import React from 'react';
-import { AlertTriangle, ShieldCheck, Clock, MessageCircleQuestion } from 'lucide-react';
+import { AlertTriangle, ShieldCheck, Clock, MessageCircleQuestion, Building2 } from 'lucide-react';
+import { melhoresAreas, rankingAreas } from '../../avaliacoes/areasPerfil';
 
-// Resultado do "Perfil de trabalho" (escolha forçada). O cálculo vem pronto da edge function
+// Resultado do teste de personalidade (escolha forçada). O cálculo vem pronto da edge function
 // talents-perfil em tentativa.perfil = { <fator>: {pontos,max,pct}, _meta: {...} }.
 
 export const ORDEM_FATORES = ['Abertura', 'Organização', 'Conscienciosidade', 'Extroversão', 'Amabilidade', 'Estabilidade emocional'];
@@ -68,6 +69,9 @@ export default function PerfilEscolhaForcada({ perfil, prova = [], respostas = {
   const emBranco = (meta.pares || 0) - (meta.respondidos || 0);
   const rapido = meta.tempo_mediano_seg != null && meta.tempo_mediano_seg < 3;
   const maisBaixos = [...fatores].sort((a, b) => (perfil[a]?.pct ?? 0) - (perfil[b]?.pct ?? 0)).slice(0, 2);
+  const areas = melhoresAreas(perfil);
+  const ranking = rankingAreas(perfil);
+  const maquiado = meta?.sinceridade?.nivel === 'alto';
 
   return (
     <>
@@ -102,6 +106,40 @@ export default function PerfilEscolhaForcada({ perfil, prova = [], respostas = {
           );
         })}
       </div>
+
+      {ranking.length > 0 && (
+        <div className="rounded-lg border border-border px-3 py-2.5 mb-3">
+          <p className="text-xs font-semibold text-foreground flex items-center gap-1.5 mb-1.5"><Building2 size={13} className="text-brand-orange" /> Áreas da Young que mais combinam</p>
+          {areas.length === 0 ? (
+            <p className="text-xs text-muted-foreground">Traços equilibrados: nenhuma área se destaca. Use a entrevista para decidir.</p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {areas.map((a) => (
+                <span key={a.area} className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground bg-brand-orange/10 border border-brand-orange/30 px-2 py-1 rounded-lg" title={`Pesam: ${a.tracos.join(', ')}`}>
+                  {a.area} <span className="text-[10px] font-bold text-brand-orange">{a.aderencia}%</span>
+                </span>
+              ))}
+            </div>
+          )}
+          <details className="mt-2">
+            <summary className="text-[11px] text-muted-foreground cursor-pointer hover:text-foreground">Ver todas as áreas e os traços que pesam em cada uma</summary>
+            <div className="mt-2 space-y-1">
+              {ranking.map((a) => (
+                <div key={a.area} className="flex items-center gap-2 text-[11px]">
+                  <span className="w-28 flex-shrink-0 text-foreground">{a.area}</span>
+                  <div className="w-20 flex-shrink-0 h-1.5 rounded-full bg-muted overflow-hidden"><div className="h-full bg-brand-orange/70 rounded-full" style={{ width: `${a.aderencia}%` }} /></div>
+                  <span className="w-8 flex-shrink-0 text-right text-muted-foreground">{a.aderencia}%</span>
+                  <span className="text-muted-foreground truncate">{a.tracos.join(' · ')}</span>
+                </div>
+              ))}
+            </div>
+          </details>
+          <p className="text-[11px] text-muted-foreground mt-1.5">
+            Sugestão calculada pelos traços que mais pesam em cada área (pesos iniciais, ainda sem calibração com dados da Young).{' '}
+            {maquiado ? <b className="text-red-600">Como o resultado pode estar maquiado, não use esta sugestão sem confirmar na entrevista.</b> : 'É ponto de partida, não veredito.'}
+          </p>
+        </div>
+      )}
 
       {maisBaixos.length > 0 && (
         <div className="rounded-lg border border-border bg-muted/30 px-3 py-2.5 mb-5">

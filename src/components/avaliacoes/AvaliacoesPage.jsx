@@ -66,7 +66,7 @@ function AvaliacaoModal({ initial, onClose, onSaved, showToast }) {
             <div className="grid grid-cols-3 gap-2 mt-1">
               <button type="button" onClick={() => set('tipo', 'objetiva')} className={`px-3 py-2 rounded-lg border text-sm text-left ${f.tipo === 'objetiva' ? 'border-brand-orange bg-brand-orange/10 text-foreground' : 'border-border text-muted-foreground hover:text-foreground'}`}><span className="font-medium">Objetiva</span><br /><span className="text-[11px]">múltipla escolha</span></button>
               <button type="button" onClick={() => set('tipo', 'pratica')} className={`px-3 py-2 rounded-lg border text-sm text-left ${pratica ? 'border-brand-orange bg-brand-orange/10 text-foreground' : 'border-border text-muted-foreground hover:text-foreground'}`}><span className="font-medium">Prática</span><br /><span className="text-[11px]">envia arquivo</span></button>
-              <button type="button" onClick={() => set('tipo', 'personalidade')} className={`px-3 py-2 rounded-lg border text-sm text-left ${pers ? 'border-brand-orange bg-brand-orange/10 text-foreground' : 'border-border text-muted-foreground hover:text-foreground'}`}><span className="font-medium">Perfil</span><br /><span className="text-[11px]">comportamental</span></button>
+              <button type="button" onClick={() => set('tipo', 'personalidade')} className={`px-3 py-2 rounded-lg border text-sm text-left ${pers ? 'border-brand-orange bg-brand-orange/10 text-foreground' : 'border-border text-muted-foreground hover:text-foreground'}`}><span className="font-medium">Personalidade</span><br /><span className="text-[11px]">sem resposta certa</span></button>
             </div>
           </div>
           <div><label className="text-xs font-medium text-muted-foreground">Categoria</label><select value={f.categoria} onChange={e => set('categoria', e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm">{CATEGORIAS.map(c => <option key={c}>{c}</option>)}</select></div>
@@ -84,7 +84,7 @@ function AvaliacaoModal({ initial, onClose, onSaved, showToast }) {
             </div>
           ) : pers ? (
             <div className="rounded-lg border border-border bg-muted/30 px-3 py-2.5 text-[11px] text-muted-foreground">
-              Questionário de perfil comportamental, sem resposta certa. Os itens aparecem na própria avaliação.
+              Teste de personalidade, sem resposta certa. Os itens aparecem na própria avaliação.
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3">
@@ -164,7 +164,7 @@ function ResultadosModal({ nome, pratica, pers, resultados, loading, onClose, sh
               const concluido = t?.concluido_em;
               return (
                 <div key={c.id} onClick={concluido ? () => setDetalhe({ conviteId: c.id, nome: nm }) : undefined} className={`px-3 py-2 rounded-lg border border-border bg-background flex items-center justify-between gap-2 ${concluido ? 'cursor-pointer hover:border-brand-orange/50' : ''}`}>
-                  <div className="min-w-0"><p className="text-sm text-foreground truncate">{nm}</p><p className="text-[11px] text-muted-foreground">Enviada {fmtData(c.enviado_em)}{concluido ? ' · clique para ver o perfil' : ''}</p></div>
+                  <div className="min-w-0"><p className="text-sm text-foreground truncate">{nm}</p><p className="text-[11px] text-muted-foreground">Enviada {fmtData(c.enviado_em)}{concluido ? ' · clique para ver o resultado' : ''}</p></div>
                   <span className="text-[11px] text-muted-foreground flex-shrink-0">{concluido ? 'Respondido' : 'Aguardando'}</span>
                 </div>);
             })}</div>
@@ -290,9 +290,9 @@ export default function AvaliacoesPage({ showToast }) {
             <div>
               <h2 className="text-xl sm:text-2xl font-bold text-foreground flex items-center gap-2"><GraduationCap size={22} className="text-brand-orange" /> {av.nome}
                 {pratica && <span className="text-[10px] uppercase font-bold text-brand-orange bg-brand-orange/10 px-2 py-0.5 rounded">Prática</span>}
-                {pers && <span className="text-[10px] uppercase font-bold text-brand-orange bg-brand-orange/10 px-2 py-0.5 rounded">Perfil</span>}
+                {pers && <span className="text-[10px] uppercase font-bold text-brand-orange bg-brand-orange/10 px-2 py-0.5 rounded">Personalidade</span>}
                 {!av.ativo && <span className="text-[10px] uppercase font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded">Inativa</span>}</h2>
-              <p className="text-xs text-muted-foreground mt-1">{pratica ? `Prova prática · devolução manual · ${av.categoria}` : pers ? `Questionário de perfil · ${paresPerfil.length ? `${paresPerfil.length} pares em escolha forçada` : 'escala de 1 a 5'} · ${av.categoria}` : `${av.categoria} · ${av.num_questoes} questões na prova · ${av.duracao_min ? `${av.duracao_min} min` : 'sem limite'}`}</p>
+              <p className="text-xs text-muted-foreground mt-1">{pratica ? `Prova prática · devolução manual · ${av.categoria}` : pers ? `Teste de personalidade · ${paresPerfil.length ? `${paresPerfil.length} pares em escolha forçada` : 'escala de 1 a 5'} · ${av.categoria}` : `${av.categoria} · ${av.num_questoes} questões na prova · ${av.duracao_min ? `${av.duracao_min} min` : 'sem limite'}`}</p>
             </div>
             <div className="flex items-center gap-2">
               <button onClick={() => setVerResultados(true)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-sm text-muted-foreground hover:text-foreground"><BarChart3 size={14} /> Resultados ({resultados.length})</button>
@@ -437,7 +437,7 @@ export default function AvaliacoesPage({ showToast }) {
                       <div className="p-2 bg-brand-orange/10 rounded-lg"><GraduationCap size={18} className="text-brand-orange" /></div>
                       <div className="flex items-center gap-1">
                         {pratica && <span className="text-[10px] uppercase font-bold text-brand-orange bg-brand-orange/10 px-2 py-0.5 rounded">Prática</span>}
-                        {pers && <span className="text-[10px] uppercase font-bold text-brand-orange bg-brand-orange/10 px-2 py-0.5 rounded">Perfil</span>}
+                        {pers && <span className="text-[10px] uppercase font-bold text-brand-orange bg-brand-orange/10 px-2 py-0.5 rounded">Personalidade</span>}
                         {!a.ativo && <span className="text-[10px] uppercase font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded">Inativa</span>}
                       </div>
                     </div>

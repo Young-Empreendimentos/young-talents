@@ -40,7 +40,7 @@ export default function DetalheTentativa({ conviteId, nome, onClose }) {
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] p-4" onClick={onClose}>
       <div className="bg-card rounded-xl shadow-xl max-w-2xl w-full p-6 max-h-[92vh] overflow-auto" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-lg font-bold text-foreground flex items-center gap-2">{ehPersonalidade && <UserCircle size={18} className="text-brand-orange" />}{ehPersonalidade ? 'Perfil' : 'Respostas'} · {nome}</h3>
+          <h3 className="text-lg font-bold text-foreground flex items-center gap-2">{ehPersonalidade && <UserCircle size={18} className="text-brand-orange" />}{ehPersonalidade ? 'Personalidade' : 'Respostas'} · {nome}</h3>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X size={18} /></button>
         </div>
 
