@@ -4,7 +4,7 @@ import { supabase } from '../../supabase';
 import { currentUserInfo } from '../../utils/tests';
 import DetalheTentativa from './DetalheTentativa';
 import { AvisoSinceridade, ehEscolhaForcada, fatoresDoPerfil } from './PerfilEscolhaForcada';
-import { melhoresAreas } from '../../avaliacoes/areasPerfil';
+import { leituraAreas } from '../../avaliacoes/areasPerfil';
 
 const rh = (sb) => sb.schema('rh');
 const BUCKET = 'candidate-documents';
@@ -175,7 +175,7 @@ export default function CandidateAvaliacoesSection({ candidate, showToast, class
               const perfil = t?.perfil || null;
               const concluido = s.key === 'concluido';
               const forcada = ehEscolhaForcada(perfil);
-              const areasTop = melhoresAreas(perfil);
+              const tiposTrabalho = leituraAreas(perfil)?.grupos || [];
               const topo = perfil ? fatoresDoPerfil(perfil).map((f) => ({ f, pct: perfil[f]?.pct ?? 0, pontos: perfil[f]?.pontos, max: perfil[f]?.max })).sort((a, b) => b.pct - a.pct).slice(0, 2) : [];
               return (
                 <div key={conv.id} onClick={concluido ? () => setDetalhe({ conviteId: conv.id, nome: candidate.fullName || 'Candidato' }) : undefined} className={`px-3 py-2.5 rounded-lg border border-border bg-background ${concluido ? 'cursor-pointer hover:border-brand-orange/50' : ''}`}>
@@ -191,8 +191,8 @@ export default function CandidateAvaliacoesSection({ candidate, showToast, class
                       {concluido && (perfil
                         ? <p className="text-[11px] text-muted-foreground mt-1">{topo.length ? `Mais forte: ${topo.map(x => (forcada ? `${x.f} (${x.pontos} de ${x.max})` : `${x.f} ${x.pct}%`)).join(' · ')} — ` : ''}clique para ver o resultado</p>
                         : <p className="text-[11px] text-muted-foreground mt-1">Respondido — clique para ver</p>)}
-                      {concluido && areasTop.length > 0 && (
-                        <p className="text-[11px] text-muted-foreground">Áreas que mais combinam: <span className="text-foreground font-medium">{areasTop.map(a => a.area).join(' · ')}</span></p>
+                      {concluido && tiposTrabalho.length > 0 && (
+                        <p className="text-[11px] text-muted-foreground">Combina mais com: <span className="text-foreground font-medium">{tiposTrabalho.map(g => g.nome).join(' · ')}</span></p>
                       )}
                     </div>
                     {(s.key === 'enviado' || s.key === 'andamento') && (

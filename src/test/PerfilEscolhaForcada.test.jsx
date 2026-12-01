@@ -21,13 +21,15 @@ const vendedor = (ideal) => (q) => {
 };
 
 describe('tela de resultado do teste de personalidade', () => {
-  it('mostra pontos por traço, áreas indicadas, perguntas de entrevista e os 36 pares', () => {
+  it('mostra pontos por traço, tipos de trabalho indicados com a fonte, perguntas de entrevista e os 36 pares', () => {
     const t = tentativa(vendedor(false));
     render(<PerfilEscolhaForcada perfil={t.perfil} prova={prova} respostas={t.respostas} eventos={t.eventos} />);
 
     expect(screen.getByText('12 de 12')).toBeInTheDocument(); // Extroversão no máximo
-    expect(screen.getByText('Áreas da Young que mais combinam')).toBeInTheDocument();
-    expect(screen.getAllByText('Comercial').length).toBeGreaterThan(0);
+    expect(screen.getByText('Tipos de trabalho que mais combinam')).toBeInTheDocument();
+    expect(screen.getByText('Extroversão em destaque (12 de 12)')).toBeInTheDocument();
+    expect(screen.getAllByText('Vendas').length).toBeGreaterThan(0);
+    expect(screen.getByRole('link', { name: /Wilmot & Ones \(2021\)/ })).toHaveAttribute('href', 'https://doi.org/10.1016/j.jvb.2021.103655');
     expect(screen.getByText('Para confirmar na entrevista')).toBeInTheDocument();
     expect(screen.getByText('Respostas por par')).toBeInTheDocument();
     expect(screen.getByText(/Sinceridade ok/)).toBeInTheDocument();
@@ -41,7 +43,7 @@ describe('tela de resultado do teste de personalidade', () => {
     expect(t.perfil._meta.sinceridade.nivel).toBe('alto');
     render(<PerfilEscolhaForcada perfil={t.perfil} prova={prova} respostas={t.respostas} eventos={t.eventos} />);
     expect(screen.getByText('Resultado pode estar maquiado.')).toBeInTheDocument();
-    expect(screen.getByText(/não use esta sugestão sem confirmar na entrevista/)).toBeInTheDocument();
+    expect(screen.getByText(/não use esta indicação sem confirmar na entrevista/)).toBeInTheDocument();
   });
 
   it('helpers distinguem o formato novo do antigo e ignoram chaves internas', () => {

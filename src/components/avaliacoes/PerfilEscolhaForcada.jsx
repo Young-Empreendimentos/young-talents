@@ -1,6 +1,6 @@
 import React from 'react';
 import { AlertTriangle, ShieldCheck, Clock, MessageCircleQuestion, Building2 } from 'lucide-react';
-import { melhoresAreas, rankingAreas } from '../../avaliacoes/areasPerfil';
+import { leituraAreas, GRUPOS, TRACOS, FONTE, PESO_RELEVANTE } from '../../avaliacoes/areasPerfil';
 
 // Resultado do teste de personalidade (escolha forçada). O cálculo vem pronto da edge function
 // talents-perfil em tentativa.perfil = { <fator>: {pontos,max,pct}, _meta: {...} }.
@@ -69,8 +69,7 @@ export default function PerfilEscolhaForcada({ perfil, prova = [], respostas = {
   const emBranco = (meta.pares || 0) - (meta.respondidos || 0);
   const rapido = meta.tempo_mediano_seg != null && meta.tempo_mediano_seg < 3;
   const maisBaixos = [...fatores].sort((a, b) => (perfil[a]?.pct ?? 0) - (perfil[b]?.pct ?? 0)).slice(0, 2);
-  const areas = melhoresAreas(perfil);
-  const ranking = rankingAreas(perfil);
+  const leitura = leituraAreas(perfil);
   const maquiado = meta?.sinceridade?.nivel === 'alto';
 
   return (
@@ -107,36 +106,62 @@ export default function PerfilEscolhaForcada({ perfil, prova = [], respostas = {
         })}
       </div>
 
-      {ranking.length > 0 && (
+      {leitura && (
         <div className="rounded-lg border border-border px-3 py-2.5 mb-3">
-          <p className="text-xs font-semibold text-foreground flex items-center gap-1.5 mb-1.5"><Building2 size={13} className="text-brand-orange" /> Áreas da Young que mais combinam</p>
-          {areas.length === 0 ? (
-            <p className="text-xs text-muted-foreground">Traços equilibrados: nenhuma área se destaca. Use a entrevista para decidir.</p>
+          <p className="text-xs font-semibold text-foreground flex items-center gap-1.5 mb-1.5"><Building2 size={13} className="text-brand-orange" /> Tipos de trabalho que mais combinam</p>
+
+          {leitura.destaques.length === 0 ? (
+            <p className="text-xs text-muted-foreground">Nenhum traço se destaca (8 pontos ou mais) além da Organização: o teste não aponta um tipo de trabalho. Decida pela vaga e pela entrevista.</p>
           ) : (
-            <div className="flex flex-wrap gap-1.5">
-              {areas.map((a) => (
-                <span key={a.area} className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground bg-brand-orange/10 border border-brand-orange/30 px-2 py-1 rounded-lg" title={`Pesam: ${a.tracos.join(', ')}`}>
-                  {a.area} <span className="text-[10px] font-bold text-brand-orange">{a.aderencia}%</span>
-                </span>
+            <ul className="space-y-1.5">
+              {leitura.destaques.map((d) => (
+                <li key={d.traco} className="text-xs text-muted-foreground">
+                  <b className="text-foreground">{d.traco} em destaque ({d.pontos} de {d.max})</b>
+                  {d.grupos.length === 0 ? ' — a pesquisa não liga este traço a um tipo de trabalho em especial.' : ' — pesa mais em: '}
+                  {d.grupos.map((g, i) => (
+                    <span key={g.id}>{i > 0 ? '; ' : ''}<span className="text-foreground font-medium">{g.nome}</span> ({g.areas.join(', ')})</span>
+                  ))}
+                  {d.grupos.length > 0 ? '.' : ''}
+                </li>
               ))}
-            </div>
+            </ul>
           )}
+
+          <p className="text-xs text-muted-foreground mt-1.5">
+            <b className="text-foreground">Organização {leitura.organizacao.nivel} ({leitura.organizacao.pontos} de {leitura.organizacao.max}).</b>{' '}
+            É o traço que mais prevê desempenho em todos os tipos de trabalho
+            {leitura.organizacao.nivel === 'baixa' ? ' — ponto de atenção para qualquer área; confirme na entrevista.' : leitura.organizacao.nivel === 'alta' ? ' — bom sinal para qualquer área.' : '.'}
+          </p>
+
           <details className="mt-2">
-            <summary className="text-[11px] text-muted-foreground cursor-pointer hover:text-foreground">Ver todas as áreas e os traços que pesam em cada uma</summary>
-            <div className="mt-2 space-y-1">
-              {ranking.map((a) => (
-                <div key={a.area} className="flex items-center gap-2 text-[11px]">
-                  <span className="w-28 flex-shrink-0 text-foreground">{a.area}</span>
-                  <div className="w-20 flex-shrink-0 h-1.5 rounded-full bg-muted overflow-hidden"><div className="h-full bg-brand-orange/70 rounded-full" style={{ width: `${a.aderencia}%` }} /></div>
-                  <span className="w-8 flex-shrink-0 text-right text-muted-foreground">{a.aderencia}%</span>
-                  <span className="text-muted-foreground truncate">{a.tracos.join(' · ')}</span>
-                </div>
-              ))}
+            <summary className="text-[11px] text-muted-foreground cursor-pointer hover:text-foreground">Ver a base da pesquisa (relação de cada traço com o desempenho, por tipo de trabalho)</summary>
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full text-[11px]">
+                <thead>
+                  <tr className="text-left text-muted-foreground">
+                    <th className="font-medium py-1 pr-2">Tipo de trabalho</th>
+                    {TRACOS.map((t) => <th key={t} className="font-medium py-1 px-1 text-right whitespace-nowrap">{t === 'Estabilidade emocional' ? 'Estabilidade' : t}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {GRUPOS.map((g) => (
+                    <tr key={g.id} className="border-t border-border/60">
+                      <td className="py-1 pr-2 text-foreground">{g.nome}<span className="block text-[10px] text-muted-foreground">{g.areas.join(', ')}</span></td>
+                      {TRACOS.map((t) => (
+                        <td key={t} className={`py-1 px-1 text-right tabular-nums ${g.peso[t] >= PESO_RELEVANTE ? 'font-bold text-foreground' : 'text-muted-foreground'}`}>{g.rho[t].toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
+            <p className="text-[10px] text-muted-foreground mt-1">Correlação entre o traço e o desempenho no trabalho. Em negrito, os traços que mais contam em cada tipo. São relações pequenas a moderadas: a personalidade explica só uma parte do desempenho.</p>
           </details>
+
           <p className="text-[11px] text-muted-foreground mt-1.5">
-            Sugestão calculada pelos traços que mais pesam em cada área (pesos iniciais, ainda sem calibração com dados da Young).{' '}
-            {maquiado ? <b className="text-red-600">Como o resultado pode estar maquiado, não use esta sugestão sem confirmar na entrevista.</b> : 'É ponto de partida, não veredito.'}
+            Base: <a href={FONTE.url} target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">{FONTE.citacao}</a> ({FONTE.amostra}).
+            A ligação com as áreas da Young e o corte de 8 pontos são convenções nossas, a calibrar com o piloto.{' '}
+            {maquiado ? <b className="text-red-600">Como o resultado pode estar maquiado, não use esta indicação sem confirmar na entrevista.</b> : 'É ponto de partida, não veredito.'}
           </p>
         </div>
       )}
