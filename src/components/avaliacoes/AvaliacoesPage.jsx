@@ -66,7 +66,7 @@ function AvaliacaoModal({ initial, onClose, onSaved, showToast }) {
             <div className="grid grid-cols-3 gap-2 mt-1">
               <button type="button" onClick={() => set('tipo', 'objetiva')} className={`px-3 py-2 rounded-lg border text-sm text-left ${f.tipo === 'objetiva' ? 'border-brand-orange bg-brand-orange/10 text-foreground' : 'border-border text-muted-foreground hover:text-foreground'}`}><span className="font-medium">Objetiva</span><br /><span className="text-[11px]">múltipla escolha</span></button>
               <button type="button" onClick={() => set('tipo', 'pratica')} className={`px-3 py-2 rounded-lg border text-sm text-left ${pratica ? 'border-brand-orange bg-brand-orange/10 text-foreground' : 'border-border text-muted-foreground hover:text-foreground'}`}><span className="font-medium">Prática</span><br /><span className="text-[11px]">envia arquivo</span></button>
-              <button type="button" onClick={() => set('tipo', 'personalidade')} className={`px-3 py-2 rounded-lg border text-sm text-left ${pers ? 'border-brand-orange bg-brand-orange/10 text-foreground' : 'border-border text-muted-foreground hover:text-foreground'}`}><span className="font-medium">Perfil</span><br /><span className="text-[11px]">Big Five (1–5)</span></button>
+              <button type="button" onClick={() => set('tipo', 'personalidade')} className={`px-3 py-2 rounded-lg border text-sm text-left ${pers ? 'border-brand-orange bg-brand-orange/10 text-foreground' : 'border-border text-muted-foreground hover:text-foreground'}`}><span className="font-medium">Perfil</span><br /><span className="text-[11px]">comportamental</span></button>
             </div>
           </div>
           <div><label className="text-xs font-medium text-muted-foreground">Categoria</label><select value={f.categoria} onChange={e => set('categoria', e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm">{CATEGORIAS.map(c => <option key={c}>{c}</option>)}</select></div>
@@ -84,7 +84,7 @@ function AvaliacaoModal({ initial, onClose, onSaved, showToast }) {
             </div>
           ) : pers ? (
             <div className="rounded-lg border border-border bg-muted/30 px-3 py-2.5 text-[11px] text-muted-foreground">
-              Questionário de perfil (Big Five): afirmações com escala de 1 a 5, sem resposta certa. As afirmações aparecem na própria avaliação.
+              Questionário de perfil comportamental, sem resposta certa. Os itens aparecem na própria avaliação.
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3">
@@ -279,6 +279,9 @@ export default function AvaliacoesPage({ showToast }) {
     const av = avFull || resumo.find(r => r.id === sel.id) || sel;
     const pratica = av.tipo === 'pratica';
     const pers = av.tipo === 'personalidade';
+    // Perfil em escolha forçada: cada questão é um par de frases (spec.formato === 'par').
+    const paresPerfil = pers ? questoes.filter(q => q.spec?.formato === 'par').sort((a, b) => (a.spec?.ordem ?? 0) - (b.spec?.ordem ?? 0)) : [];
+    const POLO_LABEL = { positivo: 'Qualidades', negativo: 'Pontos fracos', sinceridade: 'Sinceridade' };
     return (
       <div className="flex flex-col h-full overflow-hidden bg-background">
         <div className="px-4 sm:px-6 pt-4 pb-3 border-b border-border bg-card/50 space-y-2">
@@ -289,7 +292,7 @@ export default function AvaliacoesPage({ showToast }) {
                 {pratica && <span className="text-[10px] uppercase font-bold text-brand-orange bg-brand-orange/10 px-2 py-0.5 rounded">Prática</span>}
                 {pers && <span className="text-[10px] uppercase font-bold text-brand-orange bg-brand-orange/10 px-2 py-0.5 rounded">Perfil</span>}
                 {!av.ativo && <span className="text-[10px] uppercase font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded">Inativa</span>}</h2>
-              <p className="text-xs text-muted-foreground mt-1">{pratica ? `Prova prática · devolução manual · ${av.categoria}` : pers ? `Questionário de perfil (Big Five) · ${av.categoria}` : `${av.categoria} · ${av.num_questoes} questões na prova · ${av.duracao_min ? `${av.duracao_min} min` : 'sem limite'}`}</p>
+              <p className="text-xs text-muted-foreground mt-1">{pratica ? `Prova prática · devolução manual · ${av.categoria}` : pers ? `Questionário de perfil · ${paresPerfil.length ? `${paresPerfil.length} pares em escolha forçada` : 'escala de 1 a 5'} · ${av.categoria}` : `${av.categoria} · ${av.num_questoes} questões na prova · ${av.duracao_min ? `${av.duracao_min} min` : 'sem limite'}`}</p>
             </div>
             <div className="flex items-center gap-2">
               <button onClick={() => setVerResultados(true)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-sm text-muted-foreground hover:text-foreground"><BarChart3 size={14} /> Resultados ({resultados.length})</button>
@@ -322,6 +325,31 @@ export default function AvaliacoesPage({ showToast }) {
                   )}
                   <div className="rounded-lg border border-border bg-muted/30 px-4 py-3">
                     <p className="text-xs text-muted-foreground">O candidato recebe este arquivo por e-mail e WhatsApp e devolve o arquivo resolvido. A devolução é <b>manual</b>: você anexa o arquivo de volta na ficha de cada candidato (seção Avaliações).</p>
+                  </div>
+                </div>
+              ) : pers && paresPerfil.length > 0 ? (
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground mb-1">Pares de frases ({paresPerfil.length})</h3>
+                  <div className="text-xs text-muted-foreground mb-3 space-y-1">
+                    <p>Escolha forçada: em cada par o candidato escolhe a frase que mais parece com ele. Como as duas frases são igualmente boas (ou igualmente ruins), não dá para "parecer bom em tudo".</p>
+                    <p><b>Qualidades:</b> o ponto vai para o traço da frase escolhida. <b>Pontos fracos:</b> o ponto vai para o traço da frase <u>não</u> escolhida. <b>Sinceridade:</b> conta quantas frases "boas demais para ser verdade" a pessoa escolheu.</p>
+                    <p>A ordem dos pares e o lado de cada frase mudam para cada candidato. O candidato nunca vê os traços.</p>
+                  </div>
+                  <div className="space-y-2">
+                    {paresPerfil.map((q, idx) => (
+                      <div key={q.id} className="px-4 py-3 rounded-lg border border-border bg-card">
+                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                          <span className="text-xs text-muted-foreground font-medium">{idx + 1}. {q.assunto}</span>
+                          <span className="text-[10px] uppercase font-bold text-brand-orange bg-brand-orange/10 px-1.5 py-0.5 rounded flex-shrink-0">{POLO_LABEL[q.spec.polo] || q.spec.polo}</span>
+                        </div>
+                        {[q.spec.a, q.spec.b].map((o, i) => (
+                          <div key={i} className="flex items-start justify-between gap-2 py-0.5">
+                            <p className="text-sm text-foreground">{o.texto}</p>
+                            <span className="text-[10px] uppercase font-bold text-muted-foreground bg-muted px-1.5 py-0.5 rounded flex-shrink-0">{o.fator || (o.ideal ? 'boa demais' : 'admissão')}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ))}
                   </div>
                 </div>
               ) : pers ? (

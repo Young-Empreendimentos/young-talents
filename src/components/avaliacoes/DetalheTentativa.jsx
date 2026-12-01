@@ -1,15 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { X, Loader2, Check, Clock, LogOut, ShieldCheck, UserCircle } from 'lucide-react';
 import { supabase } from '../../supabase';
+import PerfilEscolhaForcada, { ehEscolhaForcada, fatoresDoPerfil } from './PerfilEscolhaForcada';
 
 const rh = (sb) => sb.schema('rh');
 const fmtDur = (s) => { s = Math.round(s || 0); return s >= 60 ? `${Math.floor(s / 60)}min${String(s % 60).padStart(2, '0')}s` : `${s}s`; };
 const LIKERT = { 1: 'Discordo totalmente', 2: 'Discordo', 3: 'Neutro', 4: 'Concordo', 5: 'Concordo totalmente' };
-// ordem de leitura amigável dos fatores do Big Five
-const ORDEM_FATORES = ['Abertura', 'Conscienciosidade', 'Extroversão', 'Amabilidade', 'Estabilidade emocional'];
 
 // Detalhe da tentativa de UM candidato. Objetiva: respostas, tempo e tempo fora por questão.
-// Personalidade (Big Five): perfil por fator + o que o candidato marcou em cada afirmação.
+// Perfil: escolha forçada (PerfilEscolhaForcada) ou, nas tentativas antigas, escala 1–5 por fator.
 export default function DetalheTentativa({ conviteId, nome, onClose }) {
   const [t, setT] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -33,10 +32,9 @@ export default function DetalheTentativa({ conviteId, nome, onClose }) {
   const fpq = ev.fora_por_questao || {};
   const perfil = t?.perfil || null;
   const ehPersonalidade = !!perfil;
+  const forcada = ehEscolhaForcada(perfil);
 
-  const fatoresOrdenados = perfil
-    ? [...ORDEM_FATORES.filter(f => perfil[f]), ...Object.keys(perfil).filter(f => !ORDEM_FATORES.includes(f))]
-    : [];
+  const fatoresOrdenados = fatoresDoPerfil(perfil);
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] p-4" onClick={onClose}>
@@ -48,7 +46,9 @@ export default function DetalheTentativa({ conviteId, nome, onClose }) {
 
         {loading ? <div className="flex items-center gap-2 text-sm text-muted-foreground py-8 justify-center"><Loader2 size={16} className="animate-spin" /> Carregando…</div>
           : !t ? <p className="text-sm text-muted-foreground italic py-4">Sem dados desta tentativa.</p>
-          : ehPersonalidade ? (
+          : forcada ? (
+            <PerfilEscolhaForcada perfil={perfil} prova={prova} respostas={respostas} eventos={ev} />
+          ) : ehPersonalidade ? (
             <>
               <p className="text-xs text-muted-foreground mb-3">Perfil comportamental (Big Five). Quanto maior a barra, mais forte o traço. Não há certo ou errado.</p>
               <div className="space-y-2.5 mb-5">

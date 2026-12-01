@@ -3,6 +3,7 @@ import { GraduationCap, Send, Loader2, Copy, ShieldCheck, Clock, AlertTriangle, 
 import { supabase } from '../../supabase';
 import { currentUserInfo } from '../../utils/tests';
 import DetalheTentativa from './DetalheTentativa';
+import { AvisoSinceridade, ehEscolhaForcada, fatoresDoPerfil } from './PerfilEscolhaForcada';
 
 const rh = (sb) => sb.schema('rh');
 const BUCKET = 'candidate-documents';
@@ -172,7 +173,8 @@ export default function CandidateAvaliacoesSection({ candidate, showToast, class
               const t = s.t;
               const perfil = t?.perfil || null;
               const concluido = s.key === 'concluido';
-              const topo = perfil ? Object.entries(perfil).map(([f, v]) => ({ f, pct: v?.pct ?? 0 })).sort((a, b) => b.pct - a.pct).slice(0, 2) : [];
+              const forcada = ehEscolhaForcada(perfil);
+              const topo = perfil ? fatoresDoPerfil(perfil).map((f) => ({ f, pct: perfil[f]?.pct ?? 0, pontos: perfil[f]?.pontos, max: perfil[f]?.max })).sort((a, b) => b.pct - a.pct).slice(0, 2) : [];
               return (
                 <div key={conv.id} onClick={concluido ? () => setDetalhe({ conviteId: conv.id, nome: candidate.fullName || 'Candidato' }) : undefined} className={`px-3 py-2.5 rounded-lg border border-border bg-background ${concluido ? 'cursor-pointer hover:border-brand-orange/50' : ''}`}>
                   <div className="flex items-start justify-between gap-2">
@@ -181,10 +183,11 @@ export default function CandidateAvaliacoesSection({ candidate, showToast, class
                         <span className="text-sm font-medium text-foreground">{nome}</span>
                         <span className="text-[10px] uppercase font-bold text-brand-orange bg-brand-orange/10 px-1.5 py-0.5 rounded">Perfil</span>
                         <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${s.cls}`}>{s.label}</span>
+                        {concluido && forcada && <AvisoSinceridade meta={perfil._meta} compacto />}
                       </div>
                       <p className="text-[11px] text-muted-foreground mt-0.5">Enviada {fmtData(conv.enviado_em)}{conv.expira_em ? ` · expira ${fmtData(conv.expira_em)}` : ''}</p>
                       {concluido && (perfil
-                        ? <p className="text-[11px] text-muted-foreground mt-1">{topo.length ? `Mais forte: ${topo.map(x => `${x.f} ${x.pct}%`).join(' · ')} — ` : ''}clique para ver o perfil</p>
+                        ? <p className="text-[11px] text-muted-foreground mt-1">{topo.length ? `Mais forte: ${topo.map(x => (forcada ? `${x.f} (${x.pontos} de ${x.max})` : `${x.f} ${x.pct}%`)).join(' · ')} — ` : ''}clique para ver o perfil</p>
                         : <p className="text-[11px] text-muted-foreground mt-1">Respondido — clique para ver</p>)}
                     </div>
                     {(s.key === 'enviado' || s.key === 'andamento') && (

@@ -2,15 +2,16 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Loader2, Clock, ShieldAlert, CheckCircle, AlertCircle, Maximize2, ChevronLeft, ChevronRight, Send } from 'lucide-react';
 
-// Página PÚBLICA da prova (candidato, sem login). Fala só com a edge function
-// `talents-avaliacao` pelo token — nunca toca o banco direto. Tela cheia + cronômetro +
+// Página PÚBLICA da prova (candidato, sem login). Fala só com as edge functions
+// `talents-avaliacao` (provas e perfil antigo 1–5) e `talents-perfil` (perfil em escolha
+// forçada) pelo token — nunca toca o banco direto. Tela cheia + cronômetro +
 // sensores de vigilância (saída de aba, paste, cópia, saída de tela cheia).
 
-const FN_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/talents-avaliacao`;
+const FN_BASE = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1`;
 const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-async function chamar(payload) {
-  const res = await fetch(FN_URL, {
+async function chamar(payload, fn = 'talents-avaliacao') {
+  const res = await fetch(`${FN_BASE}/${fn}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(ANON ? { apikey: ANON, Authorization: `Bearer ${ANON}` } : {}) },
     body: JSON.stringify(payload),
@@ -30,6 +31,7 @@ export default function AvaliacaoPublica() {
   const [erro, setErro] = useState('');
   const [prova, setProva] = useState(null);
   const [questoes, setQuestoes] = useState([]);
+  const [formato, setFormato] = useState('padrao'); // 'padrao' | 'par' (perfil em escolha forçada)
   const [respostas, setRespostas] = useState({});
   const [slot, setSlot] = useState(0);
   const [restante, setRestante] = useState(null); // segundos restantes (ou null = sem limite)
@@ -44,6 +46,7 @@ export default function AvaliacaoPublica() {
   useEffect(() => { slotRef.current = slot; }, [slot]);
 
   const ehPersonalidade = prova?.tipo === 'personalidade';
+  const ehPar = formato === 'par';
 
   // ---- carregar ----
   useEffect(() => {
@@ -53,7 +56,16 @@ export default function AvaliacaoPublica() {
         if (d.status === 'concluido') { setFase('concluido'); return; }
         if (d.status === 'expirado' || d.status === 'cancelado') { setErro(d.error || 'Convite indisponível.'); setFase('indisponivel'); return; }
         if (d.error || !d.questoes) { setErro(d.error || 'Não foi possível carregar a prova.'); setFase('erro'); return; }
-        setProva(d.prova); setQuestoes(d.questoes);
+        let qs = d.questoes; let fmt = 'padrao';
+        if (d.prova?.tipo === 'personalidade') {
+          // Perfil em escolha forçada: os pares vêm da talents-perfil. Avaliação antiga (1–5) responde "likert".
+          const p = await chamar({ action: 'carregar', token }, 'talents-perfil');
+          if (p.status === 'concluido') { setFase('concluido'); return; }
+          if (p.status === 'expirado' || p.status === 'cancelado') { setErro(p.error || 'Convite indisponível.'); setFase('indisponivel'); return; }
+          if (p.status === 'ok' && p.formato === 'par' && Array.isArray(p.questoes)) { qs = p.questoes; fmt = 'par'; }
+          else if (p.status !== 'likert') { setErro(p.error || 'Não foi possível carregar o questionário.'); setFase('erro'); return; }
+        }
+        setProva(d.prova); setQuestoes(qs); setFormato(fmt);
         setRestante(d.prova?.duracao_min ? d.prova.duracao_min * 60 : null);
         setFase('intro');
       } catch {
@@ -77,13 +89,13 @@ export default function AvaliacaoPublica() {
     const tempo_segundos = Math.round((Date.now() - inicioRef.current) / 1000);
     try { if (document.fullscreenElement) await document.exitFullscreen(); } catch { /* ok */ }
     try {
-      const d = await chamar({ action: 'salvar', token, respostas, eventos: eventosRef.current, tempo_segundos });
+      const d = await chamar({ action: 'salvar', token, respostas, eventos: eventosRef.current, tempo_segundos }, formato === 'par' ? 'talents-perfil' : 'talents-avaliacao');
       if (d && (d.status === 'ok' || d.status === 'concluido')) setFase('fim');
       else { setErro(d?.error || 'Não conseguimos registrar o envio. Tente novamente.'); setFase('erro'); finalizadoRef.current = false; }
     } catch {
       setErro('Não conseguimos registrar o envio. Tente novamente.'); setFase('erro'); finalizadoRef.current = false;
     }
-  }, [token, respostas, registrarTempoSlot]);
+  }, [token, respostas, registrarTempoSlot, formato]);
 
   // ---- vigilância + cronômetro (ativos só durante a prova) ----
   useEffect(() => {
@@ -137,6 +149,12 @@ export default function AvaliacaoPublica() {
 
   const irPara = (novo) => { registrarTempoSlot(); setSlot(novo); };
   const escolher = (opIdx) => setRespostas((r) => ({ ...r, [slot]: opIdx }));
+  // Par de frases: marca e já passa para o próximo (dá para voltar e trocar).
+  const escolherPar = (opIdx) => {
+    escolher(opIdx);
+    const atual = slot;
+    if (atual < questoes.length - 1) setTimeout(() => { if (slotRef.current === atual) irPara(atual + 1); }, 220);
+  };
 
   const fmtTempo = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
   const respondidas = Object.keys(respostas).length;
@@ -161,7 +179,24 @@ export default function AvaliacaoPublica() {
         <h1 className="text-2xl font-bold text-gray-800">{prova?.nome}</h1>
         {prova?.descricao && <p className="text-gray-500 mt-1 text-sm">{prova.descricao}</p>}
       </div>
-      {ehPersonalidade ? (
+      {ehPar ? (
+        <>
+          <div className="bg-gray-50 rounded-lg p-3 text-center mb-5"><p className="text-2xl font-bold text-gray-800">{questoes.length}</p><p className="text-xs text-gray-500">pares de frases · cerca de 8 minutos</p></div>
+          <div className="bg-sky-50 border border-sky-200 rounded-lg p-4 mb-5 text-sm text-sky-800 flex gap-2">
+            <ShieldAlert className="w-5 h-5 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold mb-1">Como responder:</p>
+              <ul className="list-disc list-inside space-y-0.5 text-sky-700">
+                <li>Em cada tela aparecem <b>duas frases</b>. Escolha a que tem mais a ver com você.</li>
+                <li>Às vezes as duas parecem boas, ou nenhuma parece com você. Escolha a que chega <b>mais perto</b>.</li>
+                <li><b>Não há resposta certa ou errada.</b> Responda como você é no dia a dia, não como gostaria de ser.</li>
+                <li>Se ainda não trabalhou, pense nos estudos ou em atividades em grupo.</li>
+              </ul>
+            </div>
+          </div>
+          <button onClick={comecar} className="w-full py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-semibold transition-colors">Começar</button>
+        </>
+      ) : ehPersonalidade ? (
         <>
           <div className="bg-gray-50 rounded-lg p-3 text-center mb-5"><p className="text-2xl font-bold text-gray-800">{questoes.length}</p><p className="text-xs text-gray-500">afirmações · leva poucos minutos</p></div>
           <div className="bg-sky-50 border border-sky-200 rounded-lg p-4 mb-5 text-sm text-sky-800 flex gap-2">
@@ -218,9 +253,19 @@ export default function AvaliacaoPublica() {
       <div className="flex-1 overflow-auto">
         <div className="max-w-2xl mx-auto px-4 py-6 w-full select-none">
           <div className="h-1.5 bg-gray-200 rounded-full mb-6 overflow-hidden"><div className="h-full bg-orange-500 transition-all" style={{ width: `${((slot + 1) / questoes.length) * 100}%` }} /></div>
-          <p className="text-xs font-semibold text-orange-600 mb-2">{ehPersonalidade ? 'Afirmação' : 'Questão'} {slot + 1} de {questoes.length}</p>
-          <p className="text-lg text-gray-800 mb-5 leading-relaxed">{q?.enunciado}</p>
-          {ehPersonalidade ? (
+          <p className="text-xs font-semibold text-orange-600 mb-2">{ehPar ? 'Par' : ehPersonalidade ? 'Afirmação' : 'Questão'} {slot + 1} de {questoes.length}</p>
+          <p className={`text-gray-800 mb-5 leading-relaxed ${ehPar ? 'text-base font-medium' : 'text-lg'}`}>{q?.enunciado}</p>
+          {ehPar ? (
+            // key={slot}: cada par monta botões novos — o destaque e o foco do par anterior não "vazam" para o seguinte.
+            <div key={slot} className="space-y-3">
+              {q?.opcoes.map((op, i) => {
+                const sel = respostas[slot] === i;
+                return (
+                  <button key={i} onClick={() => escolherPar(i)} className={`w-full text-left px-5 py-5 rounded-xl border-2 transition-all text-lg leading-relaxed ${sel ? 'border-orange-500 bg-orange-50 text-gray-900' : 'border-gray-200 bg-white text-gray-800 hover:border-gray-300'}`}>{op}</button>
+                );
+              })}
+            </div>
+          ) : ehPersonalidade ? (
             <div className="mt-2">
               <div className="flex items-stretch gap-2">
                 {[1, 2, 3, 4, 5].map((v) => {
@@ -252,9 +297,9 @@ export default function AvaliacaoPublica() {
         <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
           <button disabled={slot === 0} onClick={() => irPara(slot - 1)} className="px-4 py-2 rounded-lg text-gray-600 hover:bg-gray-100 disabled:opacity-40 flex items-center gap-1"><ChevronLeft size={18} /> Anterior</button>
           {slot < questoes.length - 1 ? (
-            <button onClick={() => irPara(slot + 1)} className="px-5 py-2 rounded-lg bg-gray-800 hover:bg-gray-900 text-white font-medium flex items-center gap-1">Próxima <ChevronRight size={18} /></button>
+            <button disabled={ehPar && respostas[slot] == null} onClick={() => irPara(slot + 1)} className="px-5 py-2 rounded-lg bg-gray-800 hover:bg-gray-900 text-white font-medium flex items-center gap-1 disabled:opacity-40">Próxima <ChevronRight size={18} /></button>
           ) : (
-            <button onClick={finalizar} className="px-5 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-semibold flex items-center gap-2"><Send size={16} /> Finalizar e enviar</button>
+            <button disabled={ehPar && respondidas < questoes.length} title={ehPar && respondidas < questoes.length ? 'Responda todos os pares para enviar' : undefined} onClick={finalizar} className="px-5 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-semibold flex items-center gap-2 disabled:opacity-40"><Send size={16} /> Finalizar e enviar</button>
           )}
         </div>
       </div>
