@@ -1,6 +1,6 @@
 // Banco de questões da avaliação "Comercial" (resposta escrita) — FONTE ÚNICA (04/12/2026).
 // Daqui saem a migration 066 (gerar-comercial-seed.mjs) e o teste que confere as contas
-// (src/avaliacoes/comercial.test.js).
+// (src/avaliacoes/escrita.test.js).
 //
 // As questões 1 a 6 são da Caroline Bortoluzzi (texto dela, só com a formatação arrumada).
 // As questões 7 a 12 foram escritas na mesma linha para fechar 12 e ainda precisam da revisão
