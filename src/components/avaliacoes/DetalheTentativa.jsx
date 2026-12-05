@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { X, Loader2, Check, Clock, LogOut, ShieldCheck, UserCircle } from 'lucide-react';
 import { supabase } from '../../supabase';
 import PerfilEscolhaForcada, { ehEscolhaForcada, fatoresDoPerfil } from './PerfilEscolhaForcada';
+import CorrecaoEscrita from './CorrecaoEscrita';
+import { ehProvaEscrita } from '../../avaliacoes/correcaoEscrita';
 
 const rh = (sb) => sb.schema('rh');
 const fmtDur = (s) => { s = Math.round(s || 0); return s >= 60 ? `${Math.floor(s / 60)}min${String(s % 60).padStart(2, '0')}s` : `${s}s`; };
@@ -9,7 +11,8 @@ const LIKERT = { 1: 'Discordo totalmente', 2: 'Discordo', 3: 'Neutro', 4: 'Conco
 
 // Detalhe da tentativa de UM candidato. Objetiva: respostas, tempo e tempo fora por questão.
 // Perfil: escolha forçada (PerfilEscolhaForcada) ou, nas tentativas antigas, escala 1–5 por fator.
-export default function DetalheTentativa({ conviteId, nome, onClose }) {
+// Escrita: as respostas digitadas + a correção (CorrecaoEscrita). `onChanged` avisa a lista quando a nota muda.
+export default function DetalheTentativa({ conviteId, nome, onClose, onChanged }) {
   const [t, setT] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -18,7 +21,7 @@ export default function DetalheTentativa({ conviteId, nome, onClose }) {
       setLoading(true);
       try {
         const { data } = await rh(supabase).from('talents_aval_tentativas')
-          .select('prova, respostas, eventos, nota, acertos, total, indice_confianca, tempo_segundos, perfil')
+          .select('id, prova, respostas, eventos, nota, acertos, total, indice_confianca, tempo_segundos, perfil, concluido_em, correcao, corrigido_em, corrigido_por')
           .eq('convite_id', conviteId).maybeSingle();
         setT(data || null);
       } catch { setT(null); } finally { setLoading(false); }
@@ -33,20 +36,23 @@ export default function DetalheTentativa({ conviteId, nome, onClose }) {
   const perfil = t?.perfil || null;
   const ehPersonalidade = !!perfil;
   const forcada = ehEscolhaForcada(perfil);
+  const escrita = ehProvaEscrita(prova);
 
   const fatoresOrdenados = fatoresDoPerfil(perfil);
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] p-4" onClick={onClose}>
-      <div className="bg-card rounded-xl shadow-xl max-w-2xl w-full p-6 max-h-[92vh] overflow-auto" onClick={e => e.stopPropagation()}>
+      <div className={`bg-card rounded-xl shadow-xl ${escrita ? 'max-w-3xl' : 'max-w-2xl'} w-full p-6 max-h-[92vh] overflow-auto`} onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-3">
-          <h3 className="text-lg font-bold text-foreground flex items-center gap-2">{ehPersonalidade && <UserCircle size={18} className="text-brand-orange" />}{ehPersonalidade ? 'Personalidade' : 'Respostas'} · {nome}</h3>
+          <h3 className="text-lg font-bold text-foreground flex items-center gap-2">{ehPersonalidade && <UserCircle size={18} className="text-brand-orange" />}{ehPersonalidade ? 'Personalidade' : escrita ? 'Respostas escritas' : 'Respostas'} · {nome}</h3>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X size={18} /></button>
         </div>
 
         {loading ? <div className="flex items-center gap-2 text-sm text-muted-foreground py-8 justify-center"><Loader2 size={16} className="animate-spin" /> Carregando…</div>
           : !t ? <p className="text-sm text-muted-foreground italic py-4">Sem dados desta tentativa.</p>
-          : forcada ? (
+          : escrita ? (
+            <CorrecaoEscrita key={t.id} tentativa={t} onSaved={() => onChanged?.()} />
+          ) : forcada ? (
             <PerfilEscolhaForcada perfil={perfil} prova={prova} respostas={respostas} eventos={ev} />
           ) : ehPersonalidade ? (
             <>

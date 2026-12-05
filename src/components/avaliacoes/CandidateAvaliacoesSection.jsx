@@ -5,6 +5,7 @@ import { currentUserInfo } from '../../utils/tests';
 import DetalheTentativa from './DetalheTentativa';
 import { AvisoSinceridade, ehEscolhaForcada, fatoresDoPerfil } from './PerfilEscolhaForcada';
 import { leituraAreas } from '../../avaliacoes/areasPerfil';
+import { situacaoCorrecao, sinaisDaTentativa } from '../../avaliacoes/correcaoEscrita';
 
 const rh = (sb) => sb.schema('rh');
 const BUCKET = 'candidate-documents';
@@ -64,7 +65,7 @@ export default function CandidateAvaliacoesSection({ candidate, showToast, class
       const [{ data: avs }, { data: cvs }] = await Promise.all([
         rh(supabase).from('talents_aval_avaliacoes').select('id, nome, categoria, duracao_min, tipo').eq('ativo', true).order('nome'),
         rh(supabase).from('talents_aval_convites')
-          .select('id, token, status, enviado_em, expira_em, canal_email, canal_whatsapp, retorno_path, retorno_nome, retorno_em, avaliacao:talents_aval_avaliacoes(nome, tipo, arquivo_teste_path, arquivo_teste_nome), tentativa:talents_aval_tentativas(nota, acertos, total, indice_confianca, tempo_segundos, iniciado_em, concluido_em, assuntos_errados, eventos, perfil)')
+          .select('id, token, status, enviado_em, expira_em, canal_email, canal_whatsapp, retorno_path, retorno_nome, retorno_em, avaliacao:talents_aval_avaliacoes(nome, tipo, arquivo_teste_path, arquivo_teste_nome), tentativa:talents_aval_tentativas(nota, acertos, total, indice_confianca, tempo_segundos, iniciado_em, concluido_em, assuntos_errados, eventos, perfil, correcao, corrigido_em)')
           .eq('candidate_id', candidate.id).order('enviado_em', { ascending: false }),
       ]);
       setAvaliacoes(avs || []);
@@ -146,7 +147,7 @@ export default function CandidateAvaliacoesSection({ candidate, showToast, class
         <select value={escolhida} onChange={(e) => setEscolhida(e.target.value)} disabled={enviando}
           className="flex-1 text-sm px-3 py-2 rounded-lg border border-border bg-background text-foreground">
           <option value="">Escolha uma avaliação…</option>
-          {avaliacoes.map(a => <option key={a.id} value={a.id}>{a.nome}{a.tipo === 'pratica' ? ' (prática)' : ''}</option>)}
+          {avaliacoes.map(a => <option key={a.id} value={a.id}>{a.nome}{a.tipo === 'pratica' ? ' (prática)' : a.tipo === 'escrita' ? ' (escrita)' : ''}</option>)}
         </select>
         <button onClick={enviar} disabled={enviando || !escolhida}
           className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-brand-orange text-white text-sm font-medium hover:bg-orange-600 disabled:opacity-50">
@@ -167,6 +168,7 @@ export default function CandidateAvaliacoesSection({ candidate, showToast, class
             const nome = av.nome || 'Avaliação';
             const ehPratica = av.tipo === 'pratica';
             const ehPers = av.tipo === 'personalidade';
+            const ehEscrita = av.tipo === 'escrita';
 
             // ---------- QUESTIONÁRIO DE PERFIL (Big Five) ----------
             if (ehPers) {
@@ -193,6 +195,43 @@ export default function CandidateAvaliacoesSection({ candidate, showToast, class
                         : <p className="text-[11px] text-muted-foreground mt-1">Respondido — clique para ver</p>)}
                       {concluido && tiposTrabalho.length > 0 && (
                         <p className="text-[11px] text-muted-foreground">Combina mais com: <span className="text-foreground font-medium">{tiposTrabalho.map(g => g.nome).join(' · ')}</span></p>
+                      )}
+                    </div>
+                    {(s.key === 'enviado' || s.key === 'andamento') && (
+                      <button onClick={(e) => { e.stopPropagation(); copiarLink(conv.token); }} className="p-1 text-muted-foreground hover:text-brand-orange flex-shrink-0" title="Copiar link"><Copy size={14} /></button>
+                    )}
+                  </div>
+                </div>
+              );
+            }
+
+            // ---------- RESPOSTA ESCRITA (o candidato digita; a equipe dá a nota) ----------
+            if (ehEscrita) {
+              const s = situacao(conv);
+              const t = s.t;
+              const entregue = s.key === 'concluido';
+              // Começou e não enviou: o que ficou salvo automaticamente dá para ler (e corrigir).
+              const abre = entregue || (s.key === 'nao_finalizou' && !!t);
+              const corr = abre ? situacaoCorrecao(t) : null;
+              const sinais = abre ? sinaisDaTentativa(t?.eventos) : [];
+              return (
+                <div key={conv.id} onClick={abre ? () => setDetalhe({ conviteId: conv.id, nome: candidate.fullName || 'Candidato' }) : undefined} className={`px-3 py-2.5 rounded-lg border border-border bg-background ${abre ? 'cursor-pointer hover:border-brand-orange/50' : ''}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-medium text-foreground">{nome}</span>
+                        <span className="text-[10px] uppercase font-bold text-brand-orange bg-brand-orange/10 px-1.5 py-0.5 rounded">Escrita</span>
+                        <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${s.cls}`}>{s.label}</span>
+                        {corr?.key === 'corrigida' && <span className="text-[11px] font-bold text-foreground">Nota {fmtNota(corr.nota)}</span>}
+                        {corr && corr.key !== 'corrigida' && <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">{corr.label}</span>}
+                      </div>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">Enviada {fmtData(conv.enviado_em)}{conv.expira_em ? ` · expira ${fmtData(conv.expira_em)}` : ''}</p>
+                      {abre && (
+                        <div className="flex items-center gap-3 mt-1 flex-wrap text-[11px]">
+                          {t?.tempo_segundos != null && <span className="inline-flex items-center gap-1 text-muted-foreground"><Clock size={12} /> {fmtDur(t.tempo_segundos)}</span>}
+                          {sinais.map((x) => <span key={x.key} className="inline-flex items-center gap-1 text-amber-600"><AlertTriangle size={12} /> {x.texto}{x.seg ? ` · ${fmtDur(x.seg)}` : ''}</span>)}
+                          <span className="text-muted-foreground">{corr.key === 'corrigida' ? 'clique para ver as respostas' : entregue ? 'clique para ler e dar nota' : 'clique para ver o que ficou salvo'}</span>
+                        </div>
                       )}
                     </div>
                     {(s.key === 'enviado' || s.key === 'andamento') && (
@@ -266,7 +305,7 @@ export default function CandidateAvaliacoesSection({ candidate, showToast, class
           })}
         </div>
       )}
-      {detalhe && <DetalheTentativa conviteId={detalhe.conviteId} nome={detalhe.nome} onClose={() => setDetalhe(null)} />}
+      {detalhe && <DetalheTentativa conviteId={detalhe.conviteId} nome={detalhe.nome} onClose={() => setDetalhe(null)} onChanged={load} />}
     </div>
   );
 }

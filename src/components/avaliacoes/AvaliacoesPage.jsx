@@ -2,10 +2,13 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { GraduationCap, Plus, ChevronLeft, Edit3, Trash2, Loader2, Settings, X, ShieldCheck, BarChart3, Check, FileText, Download, Upload, Paperclip } from 'lucide-react';
 import { supabase } from '../../supabase';
 import DetalheTentativa from './DetalheTentativa';
+import { situacaoCorrecao } from '../../avaliacoes/correcaoEscrita';
 
 const rh = (sb) => sb.schema('rh');
 const BUCKET = 'candidate-documents';
-const CATEGORIAS = ['Raciocínio Lógico', 'Matemática Básica', 'Matemática Financeira Avançada', 'Outra'];
+const CATEGORIAS = ['Raciocínio Lógico', 'Matemática Básica', 'Matemática Financeira Avançada', 'Comercial', 'Outra'];
+const fmtNota = (n) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+const ordemDe = (q) => (Number.isFinite(Number(q?.spec?.ordem)) ? Number(q.spec.ordem) : 9999);
 const fmtData = (d) => d ? new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
 const fmtDur = (s) => { s = Math.round(s || 0); return s >= 60 ? `${Math.floor(s / 60)}min${String(s % 60).padStart(2, '0')}s` : `${s}s`; };
 const foraPorQuestao = (ev) => Object.entries(ev?.fora_por_questao || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([q, v]) => `Q${Number(q) + 1}: ${fmtDur(v)}`).join(', ');
@@ -33,6 +36,7 @@ function AvaliacaoModal({ initial, onClose, onSaved, showToast }) {
   const set = (k, v) => setF(p => ({ ...p, [k]: v }));
   const pratica = f.tipo === 'pratica';
   const pers = f.tipo === 'personalidade';
+  const escrita = f.tipo === 'escrita';
 
   const salvar = async () => {
     if (!f.nome.trim()) { showToast?.('Dê um nome à avaliação.', 'error'); return; }
@@ -63,10 +67,11 @@ function AvaliacaoModal({ initial, onClose, onSaved, showToast }) {
           <div><label className="text-xs font-medium text-muted-foreground">Nome</label><input value={f.nome} onChange={e => set('nome', e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm" placeholder="Ex: Raciocínio Lógico" /></div>
           <div>
             <label className="text-xs font-medium text-muted-foreground">Tipo</label>
-            <div className="grid grid-cols-3 gap-2 mt-1">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-1">
               <button type="button" onClick={() => set('tipo', 'objetiva')} className={`px-3 py-2 rounded-lg border text-sm text-left ${f.tipo === 'objetiva' ? 'border-brand-orange bg-brand-orange/10 text-foreground' : 'border-border text-muted-foreground hover:text-foreground'}`}><span className="font-medium">Objetiva</span><br /><span className="text-[11px]">múltipla escolha</span></button>
               <button type="button" onClick={() => set('tipo', 'pratica')} className={`px-3 py-2 rounded-lg border text-sm text-left ${pratica ? 'border-brand-orange bg-brand-orange/10 text-foreground' : 'border-border text-muted-foreground hover:text-foreground'}`}><span className="font-medium">Prática</span><br /><span className="text-[11px]">envia arquivo</span></button>
               <button type="button" onClick={() => set('tipo', 'personalidade')} className={`px-3 py-2 rounded-lg border text-sm text-left ${pers ? 'border-brand-orange bg-brand-orange/10 text-foreground' : 'border-border text-muted-foreground hover:text-foreground'}`}><span className="font-medium">Personalidade</span><br /><span className="text-[11px]">sem resposta certa</span></button>
+              <button type="button" onClick={() => set('tipo', 'escrita')} className={`px-3 py-2 rounded-lg border text-sm text-left ${escrita ? 'border-brand-orange bg-brand-orange/10 text-foreground' : 'border-border text-muted-foreground hover:text-foreground'}`}><span className="font-medium">Escrita</span><br /><span className="text-[11px]">resposta digitada</span></button>
             </div>
           </div>
           <div><label className="text-xs font-medium text-muted-foreground">Categoria</label><select value={f.categoria} onChange={e => set('categoria', e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm">{CATEGORIAS.map(c => <option key={c}>{c}</option>)}</select></div>
@@ -85,6 +90,12 @@ function AvaliacaoModal({ initial, onClose, onSaved, showToast }) {
           ) : pers ? (
             <div className="rounded-lg border border-border bg-muted/30 px-3 py-2.5 text-[11px] text-muted-foreground">
               Teste de personalidade, sem resposta certa. Os itens aparecem na própria avaliação.
+            </div>
+          ) : escrita ? (
+            <div>
+              <label className="text-xs font-medium text-muted-foreground">Tempo (min, vazio = sem limite)</label>
+              <input type="number" value={f.duracao_min ?? ''} onChange={e => set('duracao_min', e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm" />
+              <p className="text-[11px] text-muted-foreground mt-1">O candidato digita as respostas na página e alguém da equipe dá a nota depois, na ficha dele. Todas as questões cadastradas entram, na ordem do cadastro.</p>
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3">
@@ -149,8 +160,47 @@ function QuestaoModal({ avaliacaoId, initial, onClose, onSaved, showToast }) {
   );
 }
 
+// ---------------- Modal: criar/editar questão ESCRITA ----------------
+function QuestaoEscritaModal({ avaliacaoId, initial, proximaOrdem, onClose, onSaved, showToast }) {
+  const [titulo, setTitulo] = useState(initial?.assunto || '');
+  const [enunciado, setEnunciado] = useState(initial?.enunciado || '');
+  const [observar, setObservar] = useState(initial?.explicacao || '');
+  const [ordem, setOrdem] = useState(initial?.spec?.ordem ?? proximaOrdem);
+  const [saving, setSaving] = useState(false);
+
+  const salvar = async () => {
+    if (!titulo.trim()) { showToast?.('Dê um título à questão (só a equipe vê).', 'error'); return; }
+    if (!enunciado.trim()) { showToast?.('Escreva o enunciado.', 'error'); return; }
+    const row = { avaliacao_id: avaliacaoId, tipo: 'fixa', assunto: titulo.trim(), dificuldade: 1, enunciado: enunciado.trim(), explicacao: observar.trim() || null, spec: { formato: 'escrita', ordem: Number(ordem) || proximaOrdem }, ativo: true };
+    setSaving(true);
+    try {
+      const q = initial?.id ? rh(supabase).from('talents_aval_questoes').update(row).eq('id', initial.id) : rh(supabase).from('talents_aval_questoes').insert(row);
+      const { error } = await q; if (error) throw error;
+      showToast?.('Questão salva.', 'success'); onSaved();
+    } catch (e) { showToast?.(e?.message || 'Erro ao salvar questão.', 'error'); } finally { setSaving(false); }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={onClose}>
+      <div className="bg-card rounded-xl shadow-xl max-w-2xl w-full p-6 max-h-[90vh] overflow-auto" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between mb-4"><h3 className="text-lg font-bold text-foreground">{initial?.id ? 'Editar questão' : 'Nova questão'}</h3><button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X size={18} /></button></div>
+        <div className="space-y-3">
+          <div className="grid grid-cols-[1fr_auto] gap-3">
+            <div><label className="text-xs font-medium text-muted-foreground">Título (só a equipe vê)</label><input value={titulo} onChange={e => setTitulo(e.target.value)} className="w-full mt-1 px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm" placeholder="Ex: Contorno de objeção de preço" /></div>
+            <div><label className="text-xs font-medium text-muted-foreground">Ordem</label><input type="number" min={1} value={ordem} onChange={e => setOrdem(e.target.value)} className="w-20 mt-1 px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm" /></div>
+          </div>
+          <div><label className="text-xs font-medium text-muted-foreground">Enunciado (o candidato lê exatamente isto)</label><textarea value={enunciado} onChange={e => setEnunciado(e.target.value)} rows={9} className="w-full mt-1 px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm resize-y" placeholder="Descreva a situação e termine com a pergunta." /></div>
+          <div><label className="text-xs font-medium text-muted-foreground">O que observar na correção (só a equipe vê)</label><textarea value={observar} onChange={e => setObservar(e.target.value)} rows={3} className="w-full mt-1 px-3 py-2 rounded-lg border border-border bg-background text-foreground text-sm resize-y" placeholder="Gabarito, se for conta; ou o que uma boa resposta precisa ter." /></div>
+          <p className="text-[11px] text-muted-foreground">Mudanças valem para os próximos envios. Quem já abriu o link continua com a versão que recebeu.</p>
+        </div>
+        <div className="flex justify-end gap-2 mt-5"><button onClick={onClose} className="px-4 py-2 rounded-lg text-muted-foreground hover:bg-muted text-sm">Cancelar</button><button onClick={salvar} disabled={saving} className="px-4 py-2 rounded-lg bg-brand-orange text-white text-sm font-medium hover:bg-orange-600 disabled:opacity-50 inline-flex items-center gap-1.5">{saving && <Loader2 size={14} className="animate-spin" />} Salvar</button></div>
+      </div>
+    </div>
+  );
+}
+
 // ---------------- Modal: resultados ----------------
-function ResultadosModal({ nome, pratica, pers, resultados, loading, onClose, showToast }) {
+function ResultadosModal({ nome, pratica, pers, escrita, resultados, loading, onClose, onChanged, showToast }) {
   const [detalhe, setDetalhe] = useState(null); // { conviteId, nome }
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={onClose}>
@@ -158,6 +208,24 @@ function ResultadosModal({ nome, pratica, pers, resultados, loading, onClose, sh
         <div className="flex items-center justify-between mb-4"><h3 className="text-lg font-bold text-foreground">Resultados · {nome}</h3><button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X size={18} /></button></div>
         {loading ? <div className="flex items-center gap-2 text-sm text-muted-foreground py-6 justify-center"><Loader2 size={16} className="animate-spin" /> Carregando…</div>
           : resultados.length === 0 ? <p className="text-sm text-muted-foreground italic py-4">Ninguém recebeu esta avaliação ainda.</p>
+          : escrita ? <div className="space-y-1.5">{resultados.map(c => {
+              const t = Array.isArray(c.tentativa) ? c.tentativa[0] : c.tentativa;
+              const nm = (Array.isArray(c.candidate) ? c.candidate[0]?.full_name : c.candidate?.full_name) || 'Candidato';
+              const entregue = !!t?.concluido_em;
+              const venceu = c.status === 'expirado' || (c.expira_em && new Date(c.expira_em).getTime() < Date.now());
+              // Começou e não enviou: o que ficou salvo automaticamente dá para abrir.
+              const abre = entregue || (!!t?.iniciado_em && venceu);
+              const corr = abre ? situacaoCorrecao(t) : null;
+              return (
+                <div key={c.id} onClick={abre ? () => setDetalhe({ conviteId: c.id, nome: nm }) : undefined} className={`px-3 py-2 rounded-lg border border-border bg-background flex items-center justify-between gap-2 ${abre ? 'cursor-pointer hover:border-brand-orange/50' : ''}`}>
+                  <div className="min-w-0"><p className="text-sm text-foreground truncate">{nm}</p><p className="text-[11px] text-muted-foreground">Enviada {fmtData(c.enviado_em)}{abre ? (corr.key === 'corrigida' ? ' · clique para ver as respostas' : entregue ? ' · clique para ler e dar nota' : ' · não finalizou — clique para ver o que ficou salvo') : ''}</p></div>
+                  <div className="text-right flex-shrink-0">
+                    {!abre ? <span className="text-[11px] text-muted-foreground">{t?.iniciado_em ? 'Em andamento' : 'Aguardando'}</span>
+                      : corr.key === 'corrigida' ? <p className="text-sm font-bold text-foreground">Nota {fmtNota(corr.nota)}</p>
+                      : <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">{corr.label}</span>}
+                  </div>
+                </div>);
+            })}</div>
           : pers ? <div className="space-y-1.5">{resultados.map(c => {
               const t = Array.isArray(c.tentativa) ? c.tentativa[0] : c.tentativa;
               const nm = (Array.isArray(c.candidate) ? c.candidate[0]?.full_name : c.candidate?.full_name) || 'Candidato';
@@ -206,7 +274,7 @@ function ResultadosModal({ nome, pratica, pers, resultados, loading, onClose, sh
                 </div>);
             })}</div>}
       </div>
-      {detalhe && <DetalheTentativa conviteId={detalhe.conviteId} nome={detalhe.nome} onClose={() => setDetalhe(null)} />}
+      {detalhe && <DetalheTentativa conviteId={detalhe.conviteId} nome={detalhe.nome} onClose={() => setDetalhe(null)} onChanged={onChanged} />}
     </div>
   );
 }
@@ -261,7 +329,7 @@ export default function AvaliacoesPage({ showToast }) {
       const [{ data: full }, { data: qs }, { data: res }] = await Promise.all([
         rh(supabase).from('talents_aval_avaliacoes').select('*').eq('id', id).maybeSingle(),
         rh(supabase).from('talents_aval_questoes').select('*').eq('avaliacao_id', id).order('assunto'),
-        rh(supabase).from('talents_aval_convites').select('id, status, enviado_em, expira_em, retorno_path, retorno_nome, retorno_em, candidate:talents_candidates(full_name), tentativa:talents_aval_tentativas(nota, acertos, total, indice_confianca, concluido_em, iniciado_em, tempo_segundos, eventos)').eq('avaliacao_id', id).order('enviado_em', { ascending: false }).limit(300),
+        rh(supabase).from('talents_aval_convites').select('id, status, enviado_em, expira_em, retorno_path, retorno_nome, retorno_em, candidate:talents_candidates(full_name), tentativa:talents_aval_tentativas(nota, acertos, total, indice_confianca, concluido_em, iniciado_em, tempo_segundos, eventos, correcao, corrigido_em)').eq('avaliacao_id', id).order('enviado_em', { ascending: false }).limit(300),
       ]);
       setAvFull(full || null); setQuestoes(qs || []); setResultados(res || []);
     } catch { setAvFull(null); setQuestoes([]); setResultados([]); } finally { setLoadingDetalhe(false); }
@@ -279,6 +347,9 @@ export default function AvaliacoesPage({ showToast }) {
     const av = avFull || resumo.find(r => r.id === sel.id) || sel;
     const pratica = av.tipo === 'pratica';
     const pers = av.tipo === 'personalidade';
+    const escrita = av.tipo === 'escrita';
+    // Resposta escrita: questões na ordem do cadastro (spec.ordem).
+    const questoesEscritas = escrita ? questoes.filter(q => q.spec?.formato === 'escrita').sort((a, b) => ordemDe(a) - ordemDe(b)) : [];
     // Perfil em escolha forçada: cada questão é um par de frases (spec.formato === 'par').
     const paresPerfil = pers ? questoes.filter(q => q.spec?.formato === 'par').sort((a, b) => (a.spec?.ordem ?? 0) - (b.spec?.ordem ?? 0)) : [];
     const POLO_LABEL = { positivo: 'Qualidades', negativo: 'Pontos fracos', sinceridade: 'Sinceridade' };
@@ -291,8 +362,9 @@ export default function AvaliacoesPage({ showToast }) {
               <h2 className="text-xl sm:text-2xl font-bold text-foreground flex items-center gap-2"><GraduationCap size={22} className="text-brand-orange" /> {av.nome}
                 {pratica && <span className="text-[10px] uppercase font-bold text-brand-orange bg-brand-orange/10 px-2 py-0.5 rounded">Prática</span>}
                 {pers && <span className="text-[10px] uppercase font-bold text-brand-orange bg-brand-orange/10 px-2 py-0.5 rounded">Personalidade</span>}
+                {escrita && <span className="text-[10px] uppercase font-bold text-brand-orange bg-brand-orange/10 px-2 py-0.5 rounded">Escrita</span>}
                 {!av.ativo && <span className="text-[10px] uppercase font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded">Inativa</span>}</h2>
-              <p className="text-xs text-muted-foreground mt-1">{pratica ? `Avaliação prática · devolução manual · ${av.categoria}` : pers ? `Teste de personalidade · ${paresPerfil.length ? `${paresPerfil.length} pares em escolha forçada` : 'escala de 1 a 5'} · ${av.categoria}` : `${av.categoria} · ${av.num_questoes} questões na avaliação · ${av.duracao_min ? `${av.duracao_min} min` : 'sem limite'}`}</p>
+              <p className="text-xs text-muted-foreground mt-1">{pratica ? `Avaliação prática · devolução manual · ${av.categoria}` : escrita ? `Resposta escrita · ${questoesEscritas.length} questões · ${av.duracao_min ? `${av.duracao_min} min` : 'sem limite de tempo'} · correção pela equipe · ${av.categoria}` : pers ? `Teste de personalidade · ${paresPerfil.length ? `${paresPerfil.length} pares em escolha forçada` : 'escala de 1 a 5'} · ${av.categoria}` : `${av.categoria} · ${av.num_questoes} questões na avaliação · ${av.duracao_min ? `${av.duracao_min} min` : 'sem limite'}`}</p>
             </div>
             <div className="flex items-center gap-2">
               <button onClick={() => setVerResultados(true)} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-border text-sm text-muted-foreground hover:text-foreground"><BarChart3 size={14} /> Resultados ({resultados.length})</button>
@@ -327,6 +399,35 @@ export default function AvaliacoesPage({ showToast }) {
                     <p className="text-xs text-muted-foreground">O candidato recebe este arquivo por e-mail e WhatsApp e devolve o arquivo resolvido. A devolução é <b>manual</b>: você anexa o arquivo de volta na ficha de cada candidato (seção Avaliações).</p>
                   </div>
                 </div>
+              ) : escrita ? (
+                <>
+                  {!av.ativo && (
+                    <div className="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-900/20 px-4 py-3 mb-4 text-xs text-amber-800 dark:text-amber-200">
+                      Esta avaliação está <b>inativa</b>: ainda não aparece para enviar aos candidatos. Quando as questões estiverem aprovadas, clique em "Editar avaliação" e marque "Ativa".
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between mb-1">
+                    <h3 className="text-sm font-semibold text-foreground">Questões ({questoesEscritas.length})</h3>
+                    <button onClick={() => setModalQuestao({ initial: null })} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-orange text-white text-xs font-medium hover:bg-orange-600"><Plus size={13} /> Nova questão</button>
+                  </div>
+                  <p className="text-xs text-muted-foreground mb-3">O candidato vê só o número e o enunciado, nesta ordem, e digita a resposta. O título e "o que observar" aparecem só para quem corrige.</p>
+                  {questoesEscritas.length === 0 ? <p className="text-sm text-muted-foreground italic">Nenhuma questão. Clique em "Nova questão" para adicionar.</p>
+                    : <div className="space-y-2">{questoesEscritas.map((q, idx) => (
+                        <div key={q.id} className="px-4 py-3 rounded-lg border border-border bg-card group">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-semibold text-foreground">{idx + 1}. {q.assunto}</p>
+                              <p className="text-sm text-foreground whitespace-pre-wrap mt-1.5">{q.enunciado}</p>
+                              {q.explicacao && <p className="text-[11px] text-muted-foreground bg-muted/40 rounded px-2 py-1.5 mt-2"><b className="text-foreground">O que observar:</b> {q.explicacao}</p>}
+                            </div>
+                            <div className="flex items-center gap-1 flex-shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                              <button onClick={() => setModalQuestao({ initial: q })} className="p-1 text-muted-foreground hover:text-brand-orange" title="Editar" aria-label={`Editar a questão ${idx + 1}`}><Edit3 size={13} /></button>
+                              <button onClick={() => removerQuestao(q.id)} className="p-1 text-muted-foreground hover:text-red-500" title="Remover" aria-label={`Remover a questão ${idx + 1}`}><Trash2 size={13} /></button>
+                            </div>
+                          </div>
+                        </div>
+                      ))}</div>}
+                </>
               ) : pers && paresPerfil.length > 0 ? (
                 <div>
                   <h3 className="text-sm font-semibold text-foreground mb-1">Pares de frases ({paresPerfil.length})</h3>
@@ -400,9 +501,11 @@ export default function AvaliacoesPage({ showToast }) {
           </div>
         </div>
 
-        {verResultados && <ResultadosModal nome={av.nome} pratica={pratica} pers={pers} resultados={resultados} loading={loadingDetalhe} onClose={() => setVerResultados(false)} showToast={showToast} />}
+        {verResultados && <ResultadosModal nome={av.nome} pratica={pratica} pers={pers} escrita={escrita} resultados={resultados} loading={loadingDetalhe} onClose={() => setVerResultados(false)} onChanged={() => { carregarDetalhe(sel.id); load(); }} showToast={showToast} />}
         {modalAval && <AvaliacaoModal initial={modalAval.initial} onClose={() => setModalAval(null)} onSaved={() => { setModalAval(null); load(); carregarDetalhe(sel.id); }} showToast={showToast} />}
-        {modalQuestao && <QuestaoModal avaliacaoId={sel.id} initial={modalQuestao.initial} onClose={() => setModalQuestao(null)} onSaved={() => { setModalQuestao(null); carregarDetalhe(sel.id); }} showToast={showToast} />}
+        {modalQuestao && (escrita
+          ? <QuestaoEscritaModal avaliacaoId={sel.id} initial={modalQuestao.initial} proximaOrdem={questoesEscritas.reduce((m, q) => Math.max(m, ordemDe(q) === 9999 ? 0 : ordemDe(q)), 0) + 1} onClose={() => setModalQuestao(null)} onSaved={() => { setModalQuestao(null); carregarDetalhe(sel.id); load(); }} showToast={showToast} />
+          : <QuestaoModal avaliacaoId={sel.id} initial={modalQuestao.initial} onClose={() => setModalQuestao(null)} onSaved={() => { setModalQuestao(null); carregarDetalhe(sel.id); }} showToast={showToast} />)}
       </div>
     );
   }
@@ -430,6 +533,7 @@ export default function AvaliacoesPage({ showToast }) {
               {resumo.map(a => {
                 const pratica = a.tipo === 'pratica';
                 const pers = a.tipo === 'personalidade';
+                const escrita = a.tipo === 'escrita';
                 return (
                   <button key={a.id} onClick={() => { setVerResultados(false); setSel({ id: a.id, nome: a.nome, categoria: a.categoria, num_questoes: a.num_questoes, duracao_min: a.duracao_min, ativo: a.ativo, tipo: a.tipo }); }}
                     className={`text-left bg-card border rounded-xl p-5 hover:border-brand-orange/50 hover:shadow-md transition-all ${a.ativo ? 'border-border' : 'border-border/50 opacity-60'}`}>
@@ -438,6 +542,7 @@ export default function AvaliacoesPage({ showToast }) {
                       <div className="flex items-center gap-1">
                         {pratica && <span className="text-[10px] uppercase font-bold text-brand-orange bg-brand-orange/10 px-2 py-0.5 rounded">Prática</span>}
                         {pers && <span className="text-[10px] uppercase font-bold text-brand-orange bg-brand-orange/10 px-2 py-0.5 rounded">Personalidade</span>}
+                        {escrita && <span className="text-[10px] uppercase font-bold text-brand-orange bg-brand-orange/10 px-2 py-0.5 rounded">Escrita</span>}
                         {!a.ativo && <span className="text-[10px] uppercase font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded">Inativa</span>}
                       </div>
                     </div>
@@ -448,6 +553,7 @@ export default function AvaliacoesPage({ showToast }) {
                       : <>
                           <p className="text-xs text-muted-foreground mt-3">{a.qtd_questoes} questões · {a.enviadas} enviada(s) · {a.concluidas} concluída(s)</p>
                           {a.media_nota != null && <p className="text-xs text-foreground mt-1 font-medium">Média: {Number(a.media_nota).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}</p>}
+                          {escrita && Number(a.a_corrigir) > 0 && <p className="text-xs text-amber-600 mt-1 font-medium">{Number(a.a_corrigir) === 1 ? '1 resposta aguardando correção' : `${a.a_corrigir} respostas aguardando correção`}</p>}
                         </>}
                   </button>
                 );
