@@ -432,7 +432,7 @@ function Historico({ rel }) {
  * @param mapeamento objeto `mapeamento` do App (nomes das funções e equipes)
  * @param carregar   só para teste: troca a busca no banco
  */
-export default function RelatorioCandidato({ candidate, mapeamento, onClose, carregar = carregarRelatorio }) {
+export default function RelatorioCandidato({ candidate, mapeamento, onClose, carregar = carregarRelatorio, aoGerar }) {
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState('');
   const [secoes, setSecoes] = useState(SECOES_INICIAIS);
@@ -450,6 +450,17 @@ export default function RelatorioCandidato({ candidate, mapeamento, onClose, car
     currentUserInfo(supabase).then((u) => { if (vivo) setAutor(u?.name || u?.email || ''); });
     return () => { vivo = false; };
   }, [candidate.id, carregar]);
+
+  // Registra no histórico de ações que o relatório foi gerado (uma vez por abertura, quando o
+  // conteúdo fica pronto). O App grava em talents_activity_log com quem gerou e a data/hora.
+  const relatorioRegistrado = useRef(false);
+  useEffect(() => { relatorioRegistrado.current = false; }, [candidate.id]);
+  useEffect(() => {
+    if (dados && !relatorioRegistrado.current) {
+      relatorioRegistrado.current = true;
+      aoGerar?.(candidate);
+    }
+  }, [dados, aoGerar, candidate]);
 
   const rel = useMemo(() => {
     if (!dados) return null;

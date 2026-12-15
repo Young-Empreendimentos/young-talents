@@ -140,6 +140,7 @@ const AppRoutes = ({
     loadInteractions,
     deleteInteraction,
     mapeamento,
+    onReportGenerated,
     refreshData,
     toggleTheme,
     isDark,
@@ -199,6 +200,7 @@ const AppRoutes = ({
                     onCreateApplication={createApplication}
                     loadCandidates={loadCandidates}
                     mapeamento={mapeamento}
+                    onReportGenerated={onReportGenerated}
                     onAdvanceStage={async (candidate, newStage) => {
                         const missingFields = computeMissingFields(candidate, newStage);
                         const isConclusion = CLOSING_STATUSES.includes(newStage);
@@ -343,6 +345,7 @@ const AppRoutes = ({
                         deleteInteraction={deleteInteraction}
                         showToast={showToast}
                         mapeamento={mapeamento}
+                        onReportGenerated={onReportGenerated}
                         onAdvanceStage={async (candidate, newStage) => {
                             const missingFields = computeMissingFields(candidate, newStage);
                             const isConclusion = CLOSING_STATUSES.includes(newStage);

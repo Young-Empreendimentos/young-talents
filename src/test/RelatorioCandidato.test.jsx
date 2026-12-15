@@ -67,6 +67,22 @@ describe('relatório do candidato — tela', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('avisa o App (histórico de ações) uma vez quando o relatório é gerado', async () => {
+    const aoGerar = vi.fn();
+    abrir(dados(), { aoGerar });
+    await screen.findByRole('heading', { level: 1, name: 'Maria Conceição' });
+    expect(aoGerar).toHaveBeenCalledTimes(1);
+    expect(aoGerar).toHaveBeenCalledWith(candidate);
+  });
+
+  it('não registra geração se o relatório falhar ao carregar', async () => {
+    const aoGerar = vi.fn();
+    const carregar = vi.fn(async () => { throw new Error('caiu a busca'); });
+    render(<RelatorioCandidato candidate={candidate} onClose={() => {}} carregar={carregar} aoGerar={aoGerar} />);
+    await screen.findByText(/caiu a busca/);
+    expect(aoGerar).not.toHaveBeenCalled();
+  });
+
   it('avisa em destaque quando alguma parte não carregou', async () => {
     abrir(dados({ falhas: ['whatsapp'], whatsapp: [] }));
     const aviso = await screen.findByRole('alert');

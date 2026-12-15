@@ -73,6 +73,7 @@ export default function CandidateModal({
     showToast,
     onAdvanceStage,
     mapeamento,
+    onReportGenerated,
 }) {
     const navigate = useNavigate();
     const [activeSection, setActiveSection] = useState('visao-geral');
@@ -550,7 +551,7 @@ export default function CandidateModal({
             </div>
 
             {showRelatorio && (
-                <RelatorioCandidato candidate={candidate} mapeamento={mapeamento} onClose={() => setShowRelatorio(false)} />
+                <RelatorioCandidato candidate={candidate} mapeamento={mapeamento} onClose={() => setShowRelatorio(false)} aoGerar={onReportGenerated} />
             )}
         </div>
     );

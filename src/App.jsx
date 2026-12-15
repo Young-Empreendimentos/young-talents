@@ -787,6 +787,13 @@ export default function App() {
     } catch (e) { console.warn('Erro activity log:', e); }
   };
 
+  // Registra no histórico de ações quem gerou o relatório de um candidato e quando.
+  const onReportGenerated = (candidato) => {
+    if (!candidato?.id) return;
+    recordActivity('report', 'Relatório do candidato gerado', 'candidate', candidato.id,
+      candidato.fullName ? { fullName: candidato.fullName } : {});
+  };
+
 
   const handleSaveGeneric = async (col, d, closeFn, options = {}) => {
     const { omitApprovedBy = false } = options;
@@ -1436,6 +1443,7 @@ export default function App() {
       interactions={interactions} interactionTypes={interactionTypes}
       addInteraction={addInteraction} loadInteractions={loadInteractions} deleteInteraction={deleteInteraction}
       mapeamento={mapeamento}
+      onReportGenerated={onReportGenerated}
       refreshData={refreshData}
       toggleTheme={toggleTheme} isDark={isDark} setUserRole={setUserRole} removeUserRole={removeUserRole}
       createUserWithPassword={createUserWithPassword} handleDragEnd={handleDragEnd} hasReturnContact={hasReturnContact}

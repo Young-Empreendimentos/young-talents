@@ -70,6 +70,7 @@ export default function CandidateProfilePage({
   onAdvanceStage,
   loadCandidates,
   mapeamento,
+  onReportGenerated,
 }) {
   const { id, tab } = useParams();
   const navigate = useNavigate();
@@ -733,7 +734,7 @@ export default function CandidateProfilePage({
       </div>
 
       {showRelatorio && (
-        <RelatorioCandidato candidate={candidate} mapeamento={mapeamento} onClose={() => setShowRelatorio(false)} />
+        <RelatorioCandidato candidate={candidate} mapeamento={mapeamento} onClose={() => setShowRelatorio(false)} aoGerar={onReportGenerated} />
       )}
     </div>
   );
