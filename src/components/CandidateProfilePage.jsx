@@ -1,10 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import {
-  ArrowLeft, User, Briefcase, FileText, Phone, GraduationCap,
-  ExternalLink, Edit3, Save, X, MessageSquare, Plus, Trash2,
-  AlertCircle, Loader2, Car, Heart, Users, Camera
-} from 'lucide-react';
+import { ArrowLeft, User, Briefcase, FileText, Phone, GraduationCap, ExternalLink, Edit3, Save, X, MessageSquare, Plus, Trash2, AlertCircle, Loader2, Car, Heart, Users, Camera, ScrollText } from 'lucide-react';
 import { supabase } from '../supabase';
 import { mapCandidateFromSupabase } from '../utils/candidateFromSupabase';
 import { prepareCandidateForDisplay, formatCandidateDate } from '../utils/candidateDisplay';
@@ -20,6 +16,7 @@ import CandidateTestsSection from './tests/CandidateTestsSection';
 import CandidateAvaliacoesSection from './avaliacoes/CandidateAvaliacoesSection';
 import BackgroundCheckSection from './background/BackgroundCheckSection';
 import CandidateWhatsAppSection from './whatsapp/CandidateWhatsAppSection';
+import RelatorioCandidato from './relatorio/RelatorioCandidato';
 
 const INTERACTION_ICONS = { users: Users, phone: Phone, video: FileText };
 
@@ -84,6 +81,7 @@ export default function CandidateProfilePage({
   const [isEditing, setIsEditing] = useState(false);
   const [editData, setEditData] = useState({});
   const [saving, setSaving] = useState(false);
+  const [showRelatorio, setShowRelatorio] = useState(false);
 
   // Interações
   const [showInteractionForm, setShowInteractionForm] = useState(false);
@@ -282,6 +280,13 @@ export default function CandidateProfilePage({
                 </>
               ) : (
                 <>
+                  <button
+                    onClick={() => setShowRelatorio(true)}
+                    className="text-sm px-3 py-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg flex items-center gap-1.5"
+                    title="Relatório completo: currículo, entrevistas, comentários, testes, avaliações e WhatsApp, pronto para imprimir ou salvar em PDF"
+                  >
+                    <ScrollText size={14} /> Relatório
+                  </button>
                   <button onClick={() => setIsEditing(true)} className="text-sm px-3 py-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg flex items-center gap-1.5">
                     <Edit3 size={14} /> Editar
                   </button>
@@ -726,6 +731,10 @@ export default function CandidateProfilePage({
           </div>
         )}
       </div>
+
+      {showRelatorio && (
+        <RelatorioCandidato candidate={candidate} mapeamento={mapeamento} onClose={() => setShowRelatorio(false)} />
+      )}
     </div>
   );
 }

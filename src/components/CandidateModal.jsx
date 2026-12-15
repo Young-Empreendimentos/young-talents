@@ -1,10 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-    X, Phone, Video, Users, Plus, Trash2, ChevronDown, ChevronUp,
-    Calendar, Clock, FileText, Briefcase, TrendingUp, MessageSquare,
-    MapPin, User, GraduationCap, Star, ExternalLink, Loader2
-} from 'lucide-react';
+import { X, Phone, Video, Users, Plus, Trash2, ChevronDown, ChevronUp, Calendar, Clock, FileText, Briefcase, TrendingUp, MessageSquare, MapPin, User, GraduationCap, Star, ExternalLink, Loader2, ScrollText } from 'lucide-react';
 import { STATUS_COLORS, PIPELINE_STAGES, CLOSING_STATUSES } from '../constants';
 import CandidateAvatar from './ui/CandidateAvatar';
 import MappingSection from './mapping/MappingSection';
@@ -12,6 +8,7 @@ import CandidateTestsSection from './tests/CandidateTestsSection';
 import CandidateAvaliacoesSection from './avaliacoes/CandidateAvaliacoesSection';
 import BackgroundCheckSection from './background/BackgroundCheckSection';
 import CandidateWhatsAppSection from './whatsapp/CandidateWhatsAppSection';
+import RelatorioCandidato from './relatorio/RelatorioCandidato';
 import { formatChildrenForDisplay } from '../utils/childrenNormalizer';
 
 const INTERACTION_ICONS = { users: Users, phone: Phone, video: Video };
@@ -79,6 +76,7 @@ export default function CandidateModal({
 }) {
     const navigate = useNavigate();
     const [activeSection, setActiveSection] = useState('visao-geral');
+    const [showRelatorio, setShowRelatorio] = useState(false);
 
     // Interações deste candidato
     const candidateInteractions = useMemo(() =>
@@ -198,6 +196,15 @@ export default function CandidateModal({
                         <h3 className="font-semibold text-foreground truncate">{candidate.fullName || 'Candidato'}</h3>
                         <p className="text-xs text-muted-foreground truncate">{candidate.email}</p>
                     </div>
+                    {candidate.id && (
+                        <button
+                            onClick={() => setShowRelatorio(true)}
+                            className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1.5 px-2 py-1 rounded hover:bg-muted"
+                            title="Relatório completo: currículo, entrevistas, comentários, testes, avaliações e WhatsApp, pronto para imprimir ou salvar em PDF"
+                        >
+                            <ScrollText size={13} /> Relatório
+                        </button>
+                    )}
                     <button
                         onClick={() => { onClose(); navigate(`/candidate/${candidate.id}`); }}
                         className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 px-2 py-1 rounded hover:bg-muted"
@@ -541,6 +548,10 @@ export default function CandidateModal({
                     </button>
                 </div>
             </div>
+
+            {showRelatorio && (
+                <RelatorioCandidato candidate={candidate} mapeamento={mapeamento} onClose={() => setShowRelatorio(false)} />
+            )}
         </div>
     );
 }

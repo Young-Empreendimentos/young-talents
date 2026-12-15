@@ -1,7 +1,10 @@
 import React, { useState, useMemo } from 'react';
 import { X, Download, CheckSquare, Square, FileSpreadsheet, FileText } from 'lucide-react';
 import { CANDIDATE_FIELDS } from '../../constants';
-import { buildCsvFromCandidates, downloadCsv, downloadXls, downloadPdf, defaultExportFilename } from '../../utils/csvExport';
+import { buildCsvFromCandidates, downloadCsv, downloadXls, downloadPdf, defaultExportFilename, CAMPOS_SEM_DADO } from '../../utils/csvExport';
+
+// Só as colunas que existem no banco (as outras sairiam sempre em branco).
+const CAMPOS = CANDIDATE_FIELDS.filter(f => !CAMPOS_SEM_DADO.has(f.key));
 
 const DEFAULT_SELECTED_KEYS = ['fullName', 'email', 'phone', 'city', 'status'];
 const CONTACT_ONLY_KEYS = ['fullName', 'email', 'phone'];
@@ -13,25 +16,25 @@ const EXPORT_FORMATS = [
 ];
 
 export default function ExportCandidatesCsvModal({ isOpen, onClose, candidates = [] }) {
-  const allKeys = useMemo(() => CANDIDATE_FIELDS.map(f => f.key), []);
+  const allKeys = useMemo(() => CAMPOS.map(f => f.key), []);
   const [selectedKeys, setSelectedKeys] = useState(() => new Set(DEFAULT_SELECTED_KEYS));
   const [exportFormat, setExportFormat] = useState('csv');
 
   const headerLabels = useMemo(() => {
     const map = {};
-    CANDIDATE_FIELDS.forEach(f => { map[f.key] = f.displayName; });
+    CAMPOS.forEach(f => { map[f.key] = f.displayName; });
     return map;
   }, []);
 
   const fieldTypes = useMemo(() => {
     const map = {};
-    CANDIDATE_FIELDS.forEach(f => { map[f.key] = f.type; });
+    CAMPOS.forEach(f => { map[f.key] = f.type; });
     return map;
   }, []);
 
   const byCategory = useMemo(() => {
     const groups = {};
-    CANDIDATE_FIELDS.forEach(f => {
+    CAMPOS.forEach(f => {
       const cat = f.category || 'outros';
       if (!groups[cat]) groups[cat] = [];
       groups[cat].push(f);

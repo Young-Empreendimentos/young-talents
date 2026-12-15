@@ -112,12 +112,18 @@ export function computeAgeFromBirthDate(birthDate) {
   return age;
 }
 
-/** Idade numérica para filtros e listagens (usa age ou data de nascimento). */
+/**
+ * Idade de hoje, para a ficha, as listas, os filtros, a exportação e o relatório.
+ * Vale a conta pela data de nascimento. A coluna `age` guarda a idade do dia da inscrição
+ * (o formulário grava e ninguém atualiza), então só serve de reserva para quem não tem a data.
+ */
 export function getCandidateAge(c) {
   if (!c) return null;
+  const pelaData = computeAgeFromBirthDate(c.birthDate);
+  if (pelaData != null) return pelaData;
   const n = Number(c.age);
   if (c.age != null && c.age !== '' && !Number.isNaN(n) && n >= 0 && n <= 120) return n;
-  return computeAgeFromBirthDate(c.birthDate);
+  return null;
 }
 
 /**
@@ -130,12 +136,12 @@ export function getCandidateAge(c) {
  */
 export function prepareCandidateForDisplay(candidate) {
   if (!candidate) return null;
-  const hasAge = candidate.age != null && candidate.age !== '';
-  const computedAge = !hasAge ? computeAgeFromBirthDate(candidate.birthDate) : null;
-  const ageToUse = hasAge ? candidate.age : (computedAge ?? candidate.age);
+  // As telas leem `candidate.age` direto: entra aqui a idade de hoje (ver getCandidateAge).
+  const idadeHoje = getCandidateAge(candidate);
+  const ageToUse = idadeHoje ?? candidate.age;
   return {
     ...candidate,
-    ...(computedAge != null && !hasAge && { age: computedAge }),
+    ...(idadeHoje != null && { age: idadeHoje }),
     _display: {
       birthDate: formatCandidateDate(candidate.birthDate),
       graduationDate: formatCandidateDate(candidate.graduationDate),

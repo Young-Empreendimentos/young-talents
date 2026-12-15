@@ -6,6 +6,7 @@ import DetalheTentativa from './DetalheTentativa';
 import { AvisoSinceridade, ehEscolhaForcada, fatoresDoPerfil } from './PerfilEscolhaForcada';
 import { leituraAreas } from '../../avaliacoes/areasPerfil';
 import { situacaoCorrecao, sinaisDaTentativa } from '../../avaliacoes/correcaoEscrita';
+import { situacao, situacaoPratica, avaliacaoDe as avalDe } from '../../avaliacoes/situacaoConvite';
 
 const rh = (sb) => sb.schema('rh');
 const BUCKET = 'candidate-documents';
@@ -14,7 +15,6 @@ const fmtNota = (n) => n == null ? '—' : Number(n).toLocaleString('pt-BR', { m
 const fmtDur = (s) => { s = Math.round(s || 0); return s >= 60 ? `${Math.floor(s / 60)}min${String(s % 60).padStart(2, '0')}s` : `${s}s`; };
 // "Saiu da aba 2× · 1min10s (Q6: 1min05s, Q3: 5s)"
 const foraPorQuestao = (ev) => Object.entries(ev?.fora_por_questao || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([q, v]) => `Q${Number(q) + 1}: ${fmtDur(v)}`).join(', ');
-const avalDe = (conv) => (Array.isArray(conv.avaliacao) ? conv.avaliacao[0] : conv.avaliacao) || {};
 
 async function baixarArquivo(path, showToast) {
   try {
@@ -22,30 +22,6 @@ async function baixarArquivo(path, showToast) {
     if (error) throw error;
     window.open(data.signedUrl, '_blank', 'noopener');
   } catch (e) { showToast?.(e?.message || 'Erro ao abrir o arquivo.', 'error'); }
-}
-
-// Estado de um convite OBJETIVO (inclui expiração 24h: não realizou x não finalizou).
-function situacao(conv) {
-  const t = Array.isArray(conv.tentativa) ? conv.tentativa[0] : conv.tentativa;
-  const expirou = conv.expira_em && new Date(conv.expira_em).getTime() < Date.now();
-  if (t?.concluido_em || conv.status === 'concluido') return { key: 'concluido', label: 'Concluída', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300', t };
-  if (conv.status === 'cancelado') return { key: 'cancelado', label: 'Cancelada', cls: 'bg-gray-100 text-gray-500 dark:bg-gray-800', t };
-  if (conv.status === 'expirado' || expirou) {
-    return t?.iniciado_em
-      ? { key: 'nao_finalizou', label: 'Não finalizou (expirou)', cls: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300', t }
-      : { key: 'nao_realizou', label: 'Não realizou (expirou)', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300', t };
-  }
-  if (t?.iniciado_em || conv.status === 'iniciado') return { key: 'andamento', label: 'Em andamento', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300', t };
-  return { key: 'enviado', label: 'Enviada — aguardando', cls: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300', t };
-}
-
-// Estado de um convite de PROVA PRÁTICA (devolução manual).
-function situacaoPratica(conv) {
-  if (conv.retorno_path) return { key: 'devolvido', label: 'Devolvida', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' };
-  const expirou = conv.expira_em && new Date(conv.expira_em).getTime() < Date.now();
-  if (conv.status === 'cancelado') return { key: 'cancelado', label: 'Cancelada', cls: 'bg-gray-100 text-gray-500 dark:bg-gray-800' };
-  if (expirou) return { key: 'nao_devolveu', label: 'Não devolveu (prazo)', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300' };
-  return { key: 'enviado', label: 'Enviada — aguardando', cls: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300' };
 }
 
 export default function CandidateAvaliacoesSection({ candidate, showToast, className = 'bg-card border border-border rounded-xl p-5' }) {
