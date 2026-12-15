@@ -788,10 +788,12 @@ export default function App() {
   };
 
   // Registra no histórico de ações quem gerou o relatório de um candidato e quando.
+  // A descrição leva o nome do candidato ("Gerou o relatório de Fulano"); quem gerou aparece
+  // ao lado (user_name). Ex. de leitura na tela: "Carla · Gerou o relatório de Maria".
   const onReportGenerated = (candidato) => {
     if (!candidato?.id) return;
-    recordActivity('report', 'Relatório do candidato gerado', 'candidate', candidato.id,
-      candidato.fullName ? { fullName: candidato.fullName } : {});
+    const nome = candidato.fullName || candidato.full_name || 'candidato sem nome';
+    recordActivity('report', `Gerou o relatório de ${nome}`, 'candidate', candidato.id, { fullName: nome });
   };
 
 
