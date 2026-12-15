@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { BarChart3, Download, FileDown } from 'lucide-react';
+import { BarChart3, Download, FileDown, FileText, ExternalLink } from 'lucide-react';
+import RelatorioCandidato from './relatorio/RelatorioCandidato';
 // xlsx carregado sob demanda (só ao exportar) — fora do pacote inicial.
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -47,12 +48,32 @@ function CustomPieLegend({ allItems, hiddenSet, onToggle, colors }) {
   );
 }
 
-export default function ReportsPage({ candidates = [], jobs = [], applications = [], statusMovements = [] }) {
+export default function ReportsPage({ candidates = [], allCandidates = [], jobs = [], applications = [], statusMovements = [], activityLog = [], mapeamento, onReportGenerated }) {
   const [periodFilter, setPeriodFilter] = useState('all');
   const [showCustomPeriod, setShowCustomPeriod] = useState(false);
   const [customDateStart, setCustomDateStart] = useState('');
   const [customDateEnd, setCustomDateEnd] = useState('');
   const [hiddenAreaSeries, setHiddenAreaSeries] = useState(new Set());
+  const [relatorioDe, setRelatorioDe] = useState(null);
+
+  // Últimos relatórios de candidatos gerados (vêm do histórico de ações, action='report';
+  // só admin enxerga o log). Botão "Abrir" reabre o relatório, de onde se salva o PDF.
+  const baseCandidatos = allCandidates.length ? allCandidates : candidates;
+  const ultimosRelatorios = useMemo(() => (activityLog || [])
+    .filter(a => a.type === 'report' && a.entityId)
+    .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+    .slice(0, 12), [activityLog]);
+  const nomeDoRelatorio = (entry) => {
+    const c = baseCandidatos.find(x => String(x.id) === String(entry.entityId));
+    if (c) return c.fullName || c.full_name || 'Candidato';
+    const m = (entry.description || '').match(/relat[óo]rio de (.+)$/i);
+    return m ? m[1] : 'Candidato';
+  };
+  const fmtQuando = (ts) => ts ? new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  const abrirRelatorio = (entry) => {
+    const c = baseCandidatos.find(x => String(x.id) === String(entry.entityId));
+    setRelatorioDe(c || { id: entry.entityId, fullName: nomeDoRelatorio(entry) });
+  };
   const [hiddenOriginSeries, setHiddenOriginSeries] = useState(new Set());
   const [isExportCsvModalOpen, setIsExportCsvModalOpen] = useState(false);
 
@@ -265,6 +286,54 @@ export default function ReportsPage({ candidates = [], jobs = [], applications =
             <div className="text-2xl font-bold text-orange-600 dark:text-orange-400">{statusMovements.length}</div>
           </div>
         </div>
+
+        {/* Últimos relatórios de candidatos gerados */}
+        <div className="bg-card p-6 rounded-lg border border-border shadow-sm">
+          <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
+            <h3 className="font-bold text-lg flex items-center gap-2">
+              <FileText size={18} className="text-young-orange" /> Últimos relatórios gerados
+            </h3>
+            {ultimosRelatorios.length > 0 && (
+              <span className="text-xs text-muted-foreground">{ultimosRelatorios.length} mais recentes</span>
+            )}
+          </div>
+          {ultimosRelatorios.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Nenhum relatório gerado ainda. Abra a ficha de um candidato e clique em “Relatório”.
+            </p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {ultimosRelatorios.map((entry) => (
+                <li key={entry.id} className="flex items-center gap-3 py-3">
+                  <div className="flex-none w-9 h-9 rounded-lg bg-young-orange/10 text-young-orange flex items-center justify-center">
+                    <FileText size={16} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate">{nomeDoRelatorio(entry)}</p>
+                    <p className="text-xs text-muted-foreground truncate">
+                      Gerado por {entry.userName || entry.userEmail || 'Sistema'} · {fmtQuando(entry.timestamp)}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => abrirRelatorio(entry)}
+                    className="flex-none inline-flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-lg border border-input bg-card hover:bg-muted transition-colors"
+                  >
+                    <ExternalLink size={14} /> Abrir
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {relatorioDe && (
+          <RelatorioCandidato
+            candidate={relatorioDe}
+            mapeamento={mapeamento}
+            onClose={() => setRelatorioDe(null)}
+            aoGerar={onReportGenerated}
+          />
+        )}
 
         <div className="grid grid-cols-1 gap-6">
           {/* Distribuição por Status */}
