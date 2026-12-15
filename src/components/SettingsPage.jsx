@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Users, Mail, History, Database, Layout, UploadCloud, Download,
-  Plus, Trash2, Edit3, Save, Search, FileText, CheckSquare, X, Info, HelpCircle, BookOpen, ExternalLink, Sparkles, AlertCircle, ChevronRight
+  Plus, Trash2, Edit3, Save, Search, FileText, CheckSquare, X, Info, HelpCircle, BookOpen, ExternalLink, Sparkles, AlertCircle, ChevronRight,
+  LogIn, Calendar, ArrowLeftRight
 } from 'lucide-react';
 import { CSV_FIELD_MAPPING_OPTIONS, PIPELINE_STAGES, CANDIDATE_FIELDS } from '../constants';
 import { getTimestampSeconds, getCandidateTimestamp } from '../utils/timestampUtils';
@@ -1385,30 +1386,25 @@ const ActivityLog = ({ activityLog = [] }) => {
     });
   };
 
-  const getActivityIcon = (type) => {
-    const icons = {
-      'login': '🔐',
-      'create': '➕',
-      'update': '✏️',
-      'delete': '🗑️',
-      'move': '📦',
-      'import': '📥',
-      'export': '📤',
-      'schedule': '📅',
-      'user_create': '👤',
-      'user_update': '👥',
-      'user_delete': '🚫'
-    };
-    return icons[type] || '📋';
+  const ICON_BY_TYPE = {
+    create: Plus, update: Edit3, delete: Trash2, report: FileText,
+    login: LogIn, logout: LogIn, import: UploadCloud, export: Download,
+    schedule: Calendar, move: ArrowLeftRight,
+    user_create: Users, user_update: Users, user_delete: Users,
   };
-
-  const getActivityColor = (type) => {
-    if (type.includes('delete')) return 'border-l-red-500';
-    if (type.includes('create') || type.includes('import')) return 'border-l-green-500';
-    if (type.includes('update') || type.includes('move')) return 'border-l-blue-500';
-    if (type.includes('user')) return 'border-l-purple-500';
-    if (type.includes('schedule')) return 'border-l-yellow-500';
-    return 'border-l-gray-500';
+  const LABEL_BY_TYPE = {
+    create: 'Criação', update: 'Edição', delete: 'Exclusão', report: 'Relatório',
+    login: 'Acesso', logout: 'Saída', import: 'Importação', export: 'Exportação',
+    schedule: 'Agendamento', move: 'Movimentação',
+    user_create: 'Usuário criado', user_update: 'Usuário alterado', user_delete: 'Usuário removido',
+  };
+  const iconFor = (type) => ICON_BY_TYPE[type] || History;
+  const labelFor = (type) => LABEL_BY_TYPE[type] || type || 'Ação';
+  // Cor semântica contida (padrão Young: laranja no geral; verde p/ criação, vermelho p/ exclusão).
+  const toneFor = (type = '') => {
+    if (type.includes('delete')) return { ring: 'bg-red-500/10 text-red-600 dark:text-red-400', bar: 'bg-red-500' };
+    if (type.includes('create') || type.includes('import')) return { ring: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400', bar: 'bg-emerald-500' };
+    return { ring: 'bg-young-orange/10 text-young-orange', bar: 'bg-young-orange' };
   };
 
   const filteredActivities = activityLog.filter(activity => {
@@ -1422,98 +1418,85 @@ const ActivityLog = ({ activityLog = [] }) => {
 
   return (
     <div className="max-w-5xl mx-auto animate-in fade-in space-y-6">
-      <div className="flex justify-between items-center flex-wrap gap-4">
+      <div className="flex justify-between items-end flex-wrap gap-4">
         <div>
-          <h3 className="text-lg font-bold text-foreground">Log de Atividades do Sistema</h3>
-          <p className="text-sm text-gray-400 mt-1">Todas as ações realizadas no sistema</p>
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.15em] text-muted-foreground">
+            <span className="inline-block w-5 h-0.5 bg-young-orange" /> Registro
+          </div>
+          <h3 className="text-xl font-bold text-foreground mt-2">Log de Atividades</h3>
+          <p className="text-sm text-muted-foreground mt-1">Todas as ações feitas no sistema — quem fez e quando.</p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex gap-2 flex-wrap">
           <div className="relative">
-            <Search className="absolute left-3 top-2.5 text-gray-500" size={16} />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
             <input
               type="text"
-              placeholder="Buscar..."
+              placeholder="Buscar por ação ou pessoa…"
               value={searchTerm}
               onChange={e => setSearchTerm(e.target.value)}
-              className="bg-gray-800 border border-gray-700 rounded-lg pl-10 pr-4 py-2 text-sm text-foreground outline-none focus:border-blue-500 w-48"
+              className="bg-background border border-border rounded-lg pl-9 pr-4 py-2 text-sm text-foreground outline-none focus:border-young-orange focus:ring-2 focus:ring-young-orange/20 w-56"
             />
           </div>
           <select
             value={filter}
             onChange={e => setFilter(e.target.value)}
-            className="bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-blue-500"
+            className="bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground outline-none focus:border-young-orange focus:ring-2 focus:ring-young-orange/20"
           >
             <option value="all">Todas as ações</option>
             {activityTypes.map(type => (
-              <option key={type} value={type}>{type}</option>
+              <option key={type} value={type}>{labelFor(type)}</option>
             ))}
           </select>
         </div>
       </div>
 
-      <div className="bg-gray-800/50 border border-gray-700 rounded-lg overflow-hidden">
+      <div className="bg-card border border-border rounded-xl overflow-hidden">
         {filteredActivities.length === 0 ? (
-          <div className="p-8 text-center text-gray-400">
-            <FileText size={48} className="mx-auto mb-4 opacity-50" />
-            <p>Nenhuma atividade encontrada</p>
+          <div className="p-12 text-center">
+            <div className="w-12 h-12 rounded-xl bg-young-orange/10 text-young-orange flex items-center justify-center mx-auto mb-3">
+              <History size={22} />
+            </div>
+            <p className="text-foreground font-medium">Nenhuma atividade encontrada</p>
+            <p className="text-sm text-muted-foreground mt-1">
+              {activityLog.length === 0 ? 'As ações aparecerão aqui conforme forem feitas.' : 'Tente mudar a busca ou o filtro.'}
+            </p>
           </div>
         ) : (
-          <div className="divide-y divide-gray-700/50 max-h-[600px] overflow-y-auto">
-            {filteredActivities.map((activity) => (
-              <div 
-                key={activity.id} 
-                className={`p-4 hover:bg-gray-700/30 transition-colors border-l-4 ${getActivityColor(activity.type)}`}
-              >
-                <div className="flex items-start gap-4">
-                  {/* Avatar */}
-                  <div className="flex-shrink-0">
-                    {activity.userPhoto ? (
-                      <img src={activity.userPhoto} alt="" className="w-10 h-10 rounded-full"/>
-                    ) : (
-                      <div className="w-10 h-10 rounded-full bg-gray-700 flex items-center justify-center text-lg">
-                        {getActivityIcon(activity.type)}
-                      </div>
-                    )}
+          <div className="divide-y divide-border max-h-[600px] overflow-y-auto">
+            {filteredActivities.map((activity) => {
+              const Icone = iconFor(activity.type);
+              const tom = toneFor(activity.type);
+              return (
+                <div key={activity.id} className="relative flex items-start gap-3.5 p-4 pl-5 hover:bg-muted/50 transition-colors">
+                  <span className={`absolute left-0 top-0 bottom-0 w-1 ${tom.bar}`} aria-hidden />
+                  <div className={`flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center ${tom.ring}`}>
+                    <Icone size={18} />
                   </div>
-                  
-                  {/* Conteúdo */}
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-medium text-foreground">{activity.userName || activity.userEmail}</span>
-                      <span className="text-gray-500">•</span>
-                      <span className="text-xs text-gray-400">{formatDate(activity.timestamp)}</span>
-                      {activity.userRole && (
-                        <span className={`text-xs px-2 py-0.5 rounded ${
-                          activity.userRole === 'admin' ? 'bg-purple-900/50 text-purple-300' :
-                          activity.userRole === 'editor' ? 'bg-blue-900/50 text-blue-300' :
-                          'bg-gray-700 text-gray-400'
-                        }`}>
-                          {activity.userRole === 'admin' ? 'Administrador' : activity.userRole === 'editor' ? 'Recrutador' : 'Visualizador'}
-                        </span>
+                    <p className="text-sm text-foreground">{activity.description || labelFor(activity.type)}</p>
+                    <div className="flex items-center gap-2 flex-wrap mt-1 text-xs text-muted-foreground">
+                      <span className="font-medium text-foreground/80">{activity.userName || activity.userEmail || 'Sistema'}</span>
+                      <span aria-hidden>•</span>
+                      <span>{formatDate(activity.timestamp)}</span>
+                      {activity.entityType && (
+                        <>
+                          <span aria-hidden>•</span>
+                          <span>{activity.entityType === 'candidate' ? 'candidato' : activity.entityType === 'job' ? 'vaga' : activity.entityType}</span>
+                        </>
                       )}
                     </div>
-                    <p className="text-gray-300 mt-1">{activity.description}</p>
-                    {activity.entityType && (
-                      <div className="text-xs text-gray-500 mt-1">
-                        Entidade: {activity.entityType} {activity.entityId && `(${activity.entityId.substring(0, 8)}...)`}
-                      </div>
-                    )}
                   </div>
-                  
-                  {/* Badge do tipo */}
-                  <div className="flex-shrink-0">
-                    <span className="text-xs bg-gray-700 text-gray-300 px-2 py-1 rounded">
-                      {activity.type}
-                    </span>
-                  </div>
+                  <span className="flex-shrink-0 text-[10px] font-bold uppercase tracking-wide px-2 py-1 rounded-md bg-muted text-muted-foreground">
+                    {labelFor(activity.type)}
+                  </span>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
-      
-      <div className="text-xs text-gray-500 text-center">
+
+      <div className="text-xs text-muted-foreground text-center">
         Mostrando {filteredActivities.length} de {activityLog.length} atividades
       </div>
     </div>
