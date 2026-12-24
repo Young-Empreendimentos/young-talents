@@ -3,11 +3,12 @@ import { Check, X, ChevronLeft, ChevronDown, ChevronUp, Plus, Edit3, Trash2, Ext
 import { JOB_STATUSES, POSTING_CHANNELS } from '../constants';
 import InputField from './InputField';
 import UrlField from './UrlField';
-import { todayISO, isDeadlineLocked, validateJobDates } from '../utils/jobRules';
+import { todayISO, isDeadlineLocked, validateJobDates, DEADLINE_OWNER } from '../utils/jobRules';
 
-const JobModal = ({ isOpen, job, onClose, onSave, options, isSaving, candidates = [], isPageMode = false, isAdmin = false, initialStatus = null }) => {
-    // Prazo já gravado só é alterado ou retirado por admin (a trava de verdade é no banco, migration 073).
-    const deadlineLocked = isDeadlineLocked(job, isAdmin);
+const JobModal = ({ isOpen, job, onClose, onSave, options, isSaving, candidates = [], isPageMode = false, canChangeDeadline = false, initialStatus = null }) => {
+    // Prazo já gravado só é alterado ou retirado por quem o banco autoriza
+    // (talents_can_change_job_deadline; a trava de verdade é o gatilho, migrations 073 e 074).
+    const deadlineLocked = isDeadlineLocked(job, canChangeDeadline);
     const isNewJob = !job?.id;
     const [d, setD] = useState(() => {
         if (job?.id) {
@@ -472,10 +473,10 @@ const JobModal = ({ isOpen, job, onClose, onSave, options, isSaving, candidates 
                             />
                             <p id="job-deadline-help" className="mt-1.5 text-xs text-muted-foreground">
                                 {deadlineLocked
-                                    ? 'Só o administrador pode alterar ou retirar o prazo.'
-                                    : isAdmin
-                                        ? 'Depois de gravado, só o administrador altera ou retira o prazo.'
-                                        : 'Confira antes de salvar: depois de gravado, só o administrador altera ou retira o prazo.'}
+                                    ? `Só ${DEADLINE_OWNER} pode alterar ou retirar o prazo.`
+                                    : canChangeDeadline
+                                        ? 'Depois de gravado, só você altera ou retira o prazo.'
+                                        : `Confira antes de salvar: depois de gravado, só ${DEADLINE_OWNER} altera ou retira o prazo.`}
                             </p>
                         </div>
                     </div>

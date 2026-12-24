@@ -24,15 +24,15 @@ describe('JobModal — prazo e data de abertura', () => {
     beforeEach(() => { alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {}); });
     afterEach(() => { alertSpy.mockRestore(); });
 
-    it('quem não é admin vê o prazo travado, com a frase explicando', () => {
-        renderModal({ job: vagaComPrazo, isAdmin: false });
+    it('quem não pode alterar (inclusive outro admin) vê o prazo travado, com a frase explicando', () => {
+        renderModal({ job: vagaComPrazo, canChangeDeadline: false });
         expect(screen.getByLabelText(/Prazo para Preenchimento/i)).toBeDisabled();
-        expect(screen.getByText('Só o administrador pode alterar ou retirar o prazo.')).toBeInTheDocument();
+        expect(screen.getByText('Só o Eduardo pode alterar ou retirar o prazo.')).toBeInTheDocument();
         expect(screen.getByLabelText(/Data de Abertura/i)).not.toBeDisabled();
     });
 
-    it('admin edita o prazo', () => {
-        const onSave = renderModal({ job: vagaComPrazo, isAdmin: true });
+    it('quem o banco autoriza (o Eduardo) edita o prazo', () => {
+        const onSave = renderModal({ job: vagaComPrazo, canChangeDeadline: true });
         const prazo = screen.getByLabelText(/Prazo para Preenchimento/i);
         expect(prazo).not.toBeDisabled();
         fireEvent.change(prazo, { target: { value: '2027-03-15' } });
@@ -41,15 +41,15 @@ describe('JobModal — prazo e data de abertura', () => {
         expect(onSave.mock.calls[0][0].deadline).toBe('2027-03-15');
     });
 
-    it('quem não é admin salva os outros campos e o prazo gravado segue igual', () => {
-        const onSave = renderModal({ job: vagaComPrazo, isAdmin: false });
+    it('quem não pode alterar salva os outros campos e o prazo gravado segue igual', () => {
+        const onSave = renderModal({ job: vagaComPrazo, canChangeDeadline: false });
         fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
         expect(onSave).toHaveBeenCalledTimes(1);
         expect(onSave.mock.calls[0][0].deadline).toBe('2027-02-01');
     });
 
-    it('vaga antiga sem prazo: quem não é admin pode preencher o prazo', () => {
-        const onSave = renderModal({ job: vagaAntigaSemPrazo, isAdmin: false });
+    it('vaga antiga sem prazo: quem não pode alterar ainda pode preencher o prazo', () => {
+        const onSave = renderModal({ job: vagaAntigaSemPrazo, canChangeDeadline: false });
         const prazo = screen.getByLabelText(/Prazo para Preenchimento/i);
         expect(prazo).not.toBeDisabled();
         fireEvent.change(prazo, { target: { value: '2026-04-30' } });
@@ -58,14 +58,14 @@ describe('JobModal — prazo e data de abertura', () => {
     });
 
     it('vaga antiga sem prazo continua salvando sem prazo', () => {
-        const onSave = renderModal({ job: vagaAntigaSemPrazo, isAdmin: false });
+        const onSave = renderModal({ job: vagaAntigaSemPrazo, canChangeDeadline: false });
         fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
         expect(alertSpy).not.toHaveBeenCalled();
         expect(onSave).toHaveBeenCalledTimes(1);
     });
 
     it('vaga nova nasce com a data de abertura de hoje e não salva sem prazo', () => {
-        const onSave = renderModal({ job: null, isAdmin: false });
+        const onSave = renderModal({ job: null, canChangeDeadline: false });
         expect(screen.getByLabelText(/Data de Abertura/i).value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
         fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: 'Young - Matriz' } });
         fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
@@ -74,7 +74,7 @@ describe('JobModal — prazo e data de abertura', () => {
     });
 
     it('vaga nova não salva sem data de abertura', () => {
-        const onSave = renderModal({ job: null, isAdmin: true });
+        const onSave = renderModal({ job: null, canChangeDeadline: true });
         fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: 'Young - Matriz' } });
         fireEvent.change(screen.getByLabelText(/Data de Abertura/i), { target: { value: '' } });
         fireEvent.change(screen.getByLabelText(/Prazo para Preenchimento/i), { target: { value: '2027-02-01' } });

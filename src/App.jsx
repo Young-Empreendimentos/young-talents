@@ -669,6 +669,27 @@ export default function App() {
     return userRolesLoaded;
   }, [effectiveUser, isDeveloper, userRolesLoaded]);
 
+  // Quem pode alterar ou retirar o prazo já gravado de uma vaga. O critério mora no banco
+  // (public.talents_can_change_job_deadline, migration 074; decisão do Eduardo em 24/12/2026: só ele).
+  // A tela só pergunta; quem trava de verdade é o gatilho de rh.talents_jobs.
+  // Sem resposta (erro, rede), fica travado.
+  const [canChangeJobDeadline, setCanChangeJobDeadline] = useState(false);
+  const currentUserId = user?.id || null;
+  useEffect(() => {
+    if (!supabase) { setCanChangeJobDeadline(isDeveloper); return; } // dev local, sem banco
+    if (!currentUserId || !hasActiveAccess) { setCanChangeJobDeadline(false); return; }
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data, error } = await supabase.rpc('talents_can_change_job_deadline');
+        if (!cancelled) setCanChangeJobDeadline(!error && data === true);
+      } catch (_e) {
+        if (!cancelled) setCanChangeJobDeadline(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [currentUserId, hasActiveAccess, isDeveloper]);
+
   useEffect(() => {
     if (!effectiveUser) {
       dataLoadedForUserRef.current = false;
@@ -1462,7 +1483,7 @@ export default function App() {
       accessRequests={accessRequests} accessRequestStatus={accessRequestStatus}
       approveAccessRequest={approveAccessRequest} rejectAccessRequest={rejectAccessRequest}
       authorizeUserByEmail={authorizeUserByEmail} setUserActive={setUserActive}
-      handleSaveGeneric={handleSaveGeneric} handleDeleteGeneric={handleDeleteGeneric} handleJobStatusChange={handleJobStatusChange}
+      handleSaveGeneric={handleSaveGeneric} handleDeleteGeneric={handleDeleteGeneric} handleJobStatusChange={handleJobStatusChange} canChangeJobDeadline={canChangeJobDeadline}
       openCandidateProfile={openCandidateProfile} openJobModal={openJobModal} closeJobModal={closeJobModal}
       openCsvModal={openCsvModal} closeCsvModal={closeCsvModal}
       openJobCandidatesModal={openJobCandidatesModal} closeJobCandidatesModal={closeJobCandidatesModal}

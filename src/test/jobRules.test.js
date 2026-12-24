@@ -13,10 +13,10 @@ describe('isDeadlineLocked', () => {
   const comPrazo = { id: 'j1', deadline: '2027-02-01' };
   const antigaSemPrazo = { id: 'j2', deadline: null };
 
-  it('trava o prazo já gravado para quem não é admin', () => {
+  it('trava o prazo já gravado para quem o banco não autoriza', () => {
     expect(isDeadlineLocked(comPrazo, false)).toBe(true);
   });
-  it('admin sempre pode alterar', () => {
+  it('quem o banco autoriza sempre pode alterar', () => {
     expect(isDeadlineLocked(comPrazo, true)).toBe(false);
   });
   it('vaga antiga sem prazo fica livre para preencher uma vez', () => {
