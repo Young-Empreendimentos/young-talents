@@ -18,6 +18,7 @@ const JobsManagementPage = ({
     onOpenJobModal,
     onDeleteGeneric,
     onSaveGeneric,
+    onChangeJobStatus,
     onShowToast,
     onViewCandidates,
     setFilters,
@@ -70,7 +71,7 @@ const JobsManagementPage = ({
                         onAdd={() => onOpenJobModal({})}
                         onEdit={(j) => onOpenJobModal(j)}
                         onDelete={(id) => onDeleteGeneric('jobs', id)}
-                        onToggleStatus={onSaveGeneric}
+                        onChangeStatus={onChangeJobStatus}
                         onViewCandidates={onViewCandidates}
                         initialStatusFilter={initialJobStatusFilter}
                     />

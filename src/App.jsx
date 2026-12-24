@@ -31,7 +31,8 @@ import {
   mapApplicationsFromSupabase,
   mapMappingsFromSupabase,
   mappingToSupabase,
-  jobToSupabase
+  jobToSupabase,
+  jobStatusPatch
 } from './utils/fromSupabase';
 import { mappingLabel } from './utils/mappings';
 
@@ -668,6 +669,27 @@ export default function App() {
     return userRolesLoaded;
   }, [effectiveUser, isDeveloper, userRolesLoaded]);
 
+  // Quem pode alterar ou retirar o prazo já gravado de uma vaga. O critério mora no banco
+  // (public.talents_can_change_job_deadline, migration 074; decisão do Eduardo em 24/12/2026: só ele).
+  // A tela só pergunta; quem trava de verdade é o gatilho de rh.talents_jobs.
+  // Sem resposta (erro, rede), fica travado.
+  const [canChangeJobDeadline, setCanChangeJobDeadline] = useState(false);
+  const currentUserId = user?.id || null;
+  useEffect(() => {
+    if (!supabase) { setCanChangeJobDeadline(isDeveloper); return; } // dev local, sem banco
+    if (!currentUserId || !hasActiveAccess) { setCanChangeJobDeadline(false); return; }
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data, error } = await supabase.rpc('talents_can_change_job_deadline');
+        if (!cancelled) setCanChangeJobDeadline(!error && data === true);
+      } catch (_e) {
+        if (!cancelled) setCanChangeJobDeadline(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [currentUserId, hasActiveAccess, isDeveloper]);
+
   useEffect(() => {
     if (!effectiveUser) {
       dataLoadedForUserRef.current = false;
@@ -872,6 +894,32 @@ export default function App() {
       if (col === 'jobs' && isApprovedByMissing && !omitApprovedBy && window.confirm('O campo "Quem autorizou a abertura" fica na tela de edição da vaga, na seção de gestão (abaixo de "Recrutador Responsável"). Deseja salvar a vaga mesmo assim sem preencher esse campo?')) {
         await handleSaveGeneric(col, d, closeFn, { omitApprovedBy: true });
       }
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // Troca de status pelo seletor do cartão da vaga: grava SÓ o status.
+  // (Antes passava { id, status } por handleSaveGeneric/jobToSupabase, que mandava null em
+  // todos os outros campos e apagava prazo, cidade, descrição etc. da vaga.)
+  const handleJobStatusChange = async (job, status) => {
+    if (!supabase || !job?.id || !status || status === job.status) return;
+    if (status === 'Preenchida') {
+      // "Preenchida" exige candidato e data de início: abre o formulário já nesse status.
+      navigate(`/jobs/${job.id}`, { state: { presetStatus: 'Preenchida' } });
+      showToast('Informe o candidato e a data de início para marcar a vaga como preenchida.', 'info');
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const { error } = await schema().from('talents_jobs').update(jobStatusPatch(status)).eq('id', job.id);
+      if (error) throw error;
+      showToast('Status da vaga atualizado.', 'success');
+      await recordActivity('update', `Vaga "${job.title}": status alterado para ${status}`, 'job', job.id, { title: job.title, status });
+      await loadJobs();
+    } catch (err) {
+      console.error('Erro ao alterar status da vaga:', err);
+      showToast(translateSupabaseError(err?.message, { entity: 'jobs' }).text, 'error');
     } finally {
       setIsSaving(false);
     }
@@ -1435,7 +1483,7 @@ export default function App() {
       accessRequests={accessRequests} accessRequestStatus={accessRequestStatus}
       approveAccessRequest={approveAccessRequest} rejectAccessRequest={rejectAccessRequest}
       authorizeUserByEmail={authorizeUserByEmail} setUserActive={setUserActive}
-      handleSaveGeneric={handleSaveGeneric} handleDeleteGeneric={handleDeleteGeneric}
+      handleSaveGeneric={handleSaveGeneric} handleDeleteGeneric={handleDeleteGeneric} handleJobStatusChange={handleJobStatusChange} canChangeJobDeadline={canChangeJobDeadline}
       openCandidateProfile={openCandidateProfile} openJobModal={openJobModal} closeJobModal={closeJobModal}
       openCsvModal={openCsvModal} closeCsvModal={closeCsvModal}
       openJobCandidatesModal={openJobCandidatesModal} closeJobCandidatesModal={closeJobCandidatesModal}

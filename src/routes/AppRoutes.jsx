@@ -120,6 +120,8 @@ const AppRoutes = ({
     // Handlers
     handleSaveGeneric,
     handleDeleteGeneric,
+    handleJobStatusChange,
+    canChangeJobDeadline,
     openCandidateProfile,
     openJobModal,
     closeJobModal,
@@ -278,6 +280,8 @@ const AppRoutes = ({
                                 job={location.pathname === '/jobs/new' ? null : jobs.find(j => j.id === location.pathname.replace(/^\/jobs\//, ''))}
                                 onClose={() => navigate('/jobs')}
                                 onSave={d => handleSaveGeneric('jobs', d, () => navigate('/jobs'))}
+                                canChangeDeadline={canChangeJobDeadline}
+                                initialStatus={location.state?.presetStatus || null}
                                 options={optionsProps}
                                 isSaving={isSaving}
                                 candidates={candidates}
@@ -306,6 +310,7 @@ const AppRoutes = ({
                             onOpenJobModal={openJobModal}
                             onDeleteGeneric={handleDeleteGeneric}
                             onSaveGeneric={handleSaveGeneric}
+                            onChangeJobStatus={handleJobStatusChange}
                             onShowToast={showToast}
                             onViewCandidates={openJobCandidatesModal}
                             setFilters={setFilters}
@@ -327,7 +332,7 @@ const AppRoutes = ({
                     <FilterSidebar isOpen={isFilterSidebarOpen} onClose={() => setIsFilterSidebarOpen(false)} filters={filters} setFilters={setFilters} clearFilters={() => setFilters(initialFilters)} options={optionsProps} candidates={candidates} />
 
                     {/* MODAIS GLOBAIS */}
-                    {isJobModalOpen && <JobModal isOpen={isJobModalOpen} job={editingJob} onClose={closeJobModal} onSave={d => handleSaveGeneric('jobs', d, closeJobModal)} options={optionsProps} isSaving={isSaving} candidates={candidates} />}
+                    {isJobModalOpen && <JobModal isOpen={isJobModalOpen} job={editingJob} onClose={closeJobModal} onSave={d => handleSaveGeneric('jobs', d, closeJobModal)} options={optionsProps} isSaving={isSaving} candidates={candidates} canChangeDeadline={canChangeJobDeadline} />}
                     {editingCandidate && <CandidateModal
                         candidate={editingCandidate}
                         onClose={() => setEditingCandidate(null)}

@@ -3,11 +3,16 @@ import { Check, X, ChevronLeft, ChevronDown, ChevronUp, Plus, Edit3, Trash2, Ext
 import { JOB_STATUSES, POSTING_CHANNELS } from '../constants';
 import InputField from './InputField';
 import UrlField from './UrlField';
+import { todayISO, isDeadlineLocked, validateJobDates, DEADLINE_OWNER } from '../utils/jobRules';
 
-const JobModal = ({ isOpen, job, onClose, onSave, options, isSaving, candidates = [], isPageMode = false }) => {
+const JobModal = ({ isOpen, job, onClose, onSave, options, isSaving, candidates = [], isPageMode = false, canChangeDeadline = false, initialStatus = null }) => {
+    // Prazo já gravado só é alterado ou retirado por quem o banco autoriza
+    // (talents_can_change_job_deadline; a trava de verdade é o gatilho, migrations 073 e 074).
+    const deadlineLocked = isDeadlineLocked(job, canChangeDeadline);
+    const isNewJob = !job?.id;
     const [d, setD] = useState(() => {
         if (job?.id) {
-            return { ...job };
+            return { ...job, ...(initialStatus ? { status: initialStatus } : {}) };
         }
         return {
             title: '',
@@ -28,6 +33,7 @@ const JobModal = ({ isOpen, job, onClose, onSave, options, isSaving, candidates 
             benefits: '',
             salaryRange: '',
             workload: '',
+            openingDate: todayISO(),
             deadline: '',
             recruiter: '',
             hiringManager: '',
@@ -64,7 +70,7 @@ const JobModal = ({ isOpen, job, onClose, onSave, options, isSaving, candidates 
                     outro: pc.outro ?? ''
                 }
                 : { selected: [], faculdade: '', agencia: '', outro: '' };
-            setD({ ...job, postingChannels });
+            setD({ ...job, postingChannels, ...(initialStatus ? { status: initialStatus } : {}) });
         } else {
             setD({
                 title: '', code: '', company: '', city: '', interestArea: '',
@@ -72,7 +78,7 @@ const JobModal = ({ isOpen, job, onClose, onSave, options, isSaving, candidates 
                 status: 'Aberta', contractType: 'CLT', workModel: 'Presencial',
                 vacancies: 1, priority: 'Média',
                 description: '', requirements: '', benefits: '', salaryRange: '',
-                workload: '', deadline: '', recruiter: '', hiringManager: '', approvedBy: '',
+                workload: '', openingDate: todayISO(), deadline: '', recruiter: '', hiringManager: '', approvedBy: '',
                 postingChannels: { selected: [], faculdade: '', agencia: '', outro: '' }
             });
         }
@@ -80,8 +86,9 @@ const JobModal = ({ isOpen, job, onClose, onSave, options, isSaving, candidates 
         setShowNewCity(false);
         setShowNewSector(false);
         setShowNewPosition(false);
-        setShowOptionalFields(false);
-    }, [job, isOpen]);
+        // Veio do seletor de status do cartão para marcar "Preenchida": já abre a seção onde ficam candidato e data de início.
+        setShowOptionalFields(Boolean(job?.id && initialStatus));
+    }, [job, isOpen, initialStatus]);
 
     const handleCreateCompany = async () => {
         if (!newCompanyName.trim()) {
@@ -441,15 +448,37 @@ const JobModal = ({ isOpen, job, onClose, onSave, options, isSaving, candidates 
                         )}
                     </div>
 
-                    {/* Prazo */}
-                    <div>
-                        <label className="block text-xs font-bold text-muted-foreground uppercase mb-1.5">Prazo para Preenchimento</label>
-                        <input
-                            type="date"
-                            className="w-full bg-background border border-border p-2.5 rounded-lg text-sm text-foreground outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                            value={d.deadline || ''}
-                            onChange={e => setD({ ...d, deadline: e.target.value })}
-                        />
+                    {/* Data de abertura e Prazo */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label htmlFor="job-opening-date" className="block text-xs font-bold text-muted-foreground uppercase mb-1.5">Data de Abertura *</label>
+                            <input
+                                id="job-opening-date"
+                                type="date"
+                                className="w-full bg-background border border-border p-2.5 rounded-lg text-sm text-foreground outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                                value={d.openingDate || ''}
+                                onChange={e => setD({ ...d, openingDate: e.target.value })}
+                            />
+                        </div>
+                        <div>
+                            <label htmlFor="job-deadline" className="block text-xs font-bold text-muted-foreground uppercase mb-1.5">Prazo para Preenchimento{isNewJob ? ' *' : ''}</label>
+                            <input
+                                id="job-deadline"
+                                type="date"
+                                className="w-full bg-background border border-border p-2.5 rounded-lg text-sm text-foreground outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 disabled:opacity-60 disabled:cursor-not-allowed"
+                                value={d.deadline || ''}
+                                onChange={e => setD({ ...d, deadline: e.target.value })}
+                                disabled={deadlineLocked}
+                                aria-describedby="job-deadline-help"
+                            />
+                            <p id="job-deadline-help" className="mt-1.5 text-xs text-muted-foreground">
+                                {deadlineLocked
+                                    ? `Só ${DEADLINE_OWNER} pode alterar ou retirar o prazo.`
+                                    : canChangeDeadline
+                                        ? 'Depois de gravado, só você altera ou retira o prazo.'
+                                        : `Confira antes de salvar: depois de gravado, só ${DEADLINE_OWNER} altera ou retira o prazo.`}
+                            </p>
+                        </div>
                     </div>
 
                     {/* Observações */}
@@ -774,7 +803,14 @@ const JobModal = ({ isOpen, job, onClose, onSave, options, isSaving, candidates 
                             alert('Informe a data de início do candidato.');
                             return;
                         }
+                        const dateError = validateJobDates(d, job);
+                        if (dateError) {
+                            alert(dateError);
+                            return;
+                        }
                         const toSave = { ...d, company, city };
+                        // Prazo travado: grava sempre o que já está no banco, nunca o que veio do formulário.
+                        if (deadlineLocked) toSave.deadline = job.deadline;
                         if (isFilled) {
                             toSave.filledAt = d.filledAt || new Date().toISOString();
                         } else {

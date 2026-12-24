@@ -26,6 +26,7 @@ export function mapJobFromSupabase(row) {
     salaryRange: row.salary_range,
     workload: row.workload,
     deadline: row.deadline,
+    openingDate: row.opening_date ?? null,
     recruiter: row.recruiter,
     hiringManager: row.hiring_manager,
     approvedBy: row.approved_by ?? null,
@@ -203,16 +204,35 @@ export function jobToSupabase(d) {
     benefits: d.benefits ?? null,
     salary_range: d.salaryRange ?? null,
     workload: d.workload ?? null,
-    deadline: d.deadline ?? null,
+    deadline: d.deadline || null,
     recruiter: d.recruiter ?? null,
     hiring_manager: d.hiringManager ?? null,
     approved_by: d.approvedBy ?? null,
     posting_channels: d.postingChannels ?? null,
     filled_by_candidate_id: d.filledByCandidateId ?? null,
-    filled_start_date: d.filledStartDate ?? null,
+    filled_start_date: d.filledStartDate || null,
     filled_at: d.filledAt ?? null
   };
+  // Data de abertura é obrigatória no banco (não aceita vazio). Só vai no payload
+  // quando preenchida: sem ela, o INSERT usa a data de hoje e o UPDATE não mexe.
+  if (d.openingDate) row.opening_date = d.openingDate;
   if (d.id) row.id = d.id;
   // requested_by_user_id é preenchido pelo trigger no INSERT; não enviar no payload
   return row;
+}
+
+/**
+ * Payload para trocar SÓ o status da vaga (seletor do cartão na lista).
+ * Nunca passar um objeto parcial por jobToSupabase: ele manda null em todo campo
+ * ausente e apaga o resto da vaga (prazo, cidade, descrição...).
+ * Fora de "Preenchida", os campos de preenchimento são limpos, como no formulário.
+ */
+export function jobStatusPatch(status) {
+  const patch = { status };
+  if (status !== 'Preenchida') {
+    patch.filled_by_candidate_id = null;
+    patch.filled_start_date = null;
+    patch.filled_at = null;
+  }
+  return patch;
 }
