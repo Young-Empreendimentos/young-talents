@@ -25,7 +25,7 @@ const STATUS_STYLES = {
     'Fechada':    { dot: 'bg-gray-500',   badge: 'bg-gray-500/10 text-gray-600 dark:text-gray-400 border-gray-500/20' },
 };
 
-const JobsList = ({ jobs, candidates, applications = [], onAdd, onEdit, onToggleStatus, onViewCandidates, companies, initialStatusFilter }) => {
+const JobsList = ({ jobs, candidates, applications = [], onAdd, onEdit, onChangeStatus, onViewCandidates, companies, initialStatusFilter }) => {
     const [statusFilter, setStatusFilter] = useState(
         initialStatusFilter && JOB_STATUSES.includes(initialStatusFilter) ? initialStatusFilter : 'all'
     );
@@ -100,7 +100,7 @@ const JobsList = ({ jobs, candidates, applications = [], onAdd, onEdit, onToggle
                         <select
                             className={`text-xs px-2.5 py-1 rounded-lg border font-medium cursor-pointer outline-none transition-colors ${style.badge}`}
                             value={j.status}
-                            onChange={e => onToggleStatus('jobs', { id: j.id, status: e.target.value })}
+                            onChange={e => onChangeStatus?.(j, e.target.value)}
                             onClick={e => e.stopPropagation()}
                         >
                             {JOB_STATUSES.map(s => <option key={s} value={s} className="bg-card text-foreground">{s}</option>)}

@@ -31,7 +31,8 @@ import {
   mapApplicationsFromSupabase,
   mapMappingsFromSupabase,
   mappingToSupabase,
-  jobToSupabase
+  jobToSupabase,
+  jobStatusPatch
 } from './utils/fromSupabase';
 import { mappingLabel } from './utils/mappings';
 
@@ -877,6 +878,32 @@ export default function App() {
     }
   };
 
+  // Troca de status pelo seletor do cartão da vaga: grava SÓ o status.
+  // (Antes passava { id, status } por handleSaveGeneric/jobToSupabase, que mandava null em
+  // todos os outros campos e apagava prazo, cidade, descrição etc. da vaga.)
+  const handleJobStatusChange = async (job, status) => {
+    if (!supabase || !job?.id || !status || status === job.status) return;
+    if (status === 'Preenchida') {
+      // "Preenchida" exige candidato e data de início: abre o formulário já nesse status.
+      navigate(`/jobs/${job.id}`, { state: { presetStatus: 'Preenchida' } });
+      showToast('Informe o candidato e a data de início para marcar a vaga como preenchida.', 'info');
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const { error } = await schema().from('talents_jobs').update(jobStatusPatch(status)).eq('id', job.id);
+      if (error) throw error;
+      showToast('Status da vaga atualizado.', 'success');
+      await recordActivity('update', `Vaga "${job.title}": status alterado para ${status}`, 'job', job.id, { title: job.title, status });
+      await loadJobs();
+    } catch (err) {
+      console.error('Erro ao alterar status da vaga:', err);
+      showToast(translateSupabaseError(err?.message, { entity: 'jobs' }).text, 'error');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const handleDeleteGeneric = async (col, id) => {
     if (!window.confirm('Excluir este item?')) return;
     try {
@@ -1435,7 +1462,7 @@ export default function App() {
       accessRequests={accessRequests} accessRequestStatus={accessRequestStatus}
       approveAccessRequest={approveAccessRequest} rejectAccessRequest={rejectAccessRequest}
       authorizeUserByEmail={authorizeUserByEmail} setUserActive={setUserActive}
-      handleSaveGeneric={handleSaveGeneric} handleDeleteGeneric={handleDeleteGeneric}
+      handleSaveGeneric={handleSaveGeneric} handleDeleteGeneric={handleDeleteGeneric} handleJobStatusChange={handleJobStatusChange}
       openCandidateProfile={openCandidateProfile} openJobModal={openJobModal} closeJobModal={closeJobModal}
       openCsvModal={openCsvModal} closeCsvModal={closeCsvModal}
       openJobCandidatesModal={openJobCandidatesModal} closeJobCandidatesModal={closeJobCandidatesModal}

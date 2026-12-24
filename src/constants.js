@@ -211,7 +211,8 @@ export const JOB_FIELDS = [
   // Gestão
   { key: 'vacancies', csvLabel: 'Número de vagas', displayName: 'Nº Vagas', type: 'number', category: 'gestao' },
   { key: 'priority', csvLabel: 'Prioridade', displayName: 'Prioridade', type: 'select', category: 'gestao' }, // Alta, Média, Baixa
-  { key: 'deadline', csvLabel: 'Prazo', displayName: 'Prazo', type: 'date', category: 'gestao' },
+  { key: 'openingDate', csvLabel: 'Data de abertura', displayName: 'Abertura', type: 'date', required: true, category: 'gestao' },
+  { key: 'deadline', csvLabel: 'Prazo', displayName: 'Prazo', type: 'date', required: true, category: 'gestao' }, // obrigatório na vaga nova; depois de gravado só admin altera
   { key: 'recruiter', csvLabel: 'Recrutador responsável', displayName: 'Recrutador', type: 'text', category: 'gestao' },
   { key: 'hiringManager', csvLabel: 'Gestor contratante', displayName: 'Gestor', type: 'text', category: 'gestao' },
   { key: 'approvedBy', csvLabel: 'Quem autorizou a abertura', displayName: 'Autorizador', type: 'text', category: 'gestao' },
